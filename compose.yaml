@@ -2,7 +2,7 @@ name: ${POC_NAME:-git-crossing-poc}
 
 services:
   int-gitea:
-    image: ${GITEA_IMAGE:-docker.gitea.com/gitea:1.24.7-rootless}
+    image: ${GITEA_IMAGE:-docker.io/gitea/gitea:1.24.7-rootless}
     container_name: poc-int-gitea
     restart: unless-stopped
     environment:
@@ -23,7 +23,7 @@ services:
       - int-gitea-config:/etc/gitea
 
   ext-gitea:
-    image: ${GITEA_IMAGE:-docker.gitea.com/gitea:1.24.7-rootless}
+    image: ${GITEA_IMAGE:-docker.io/gitea/gitea:1.24.7-rootless}
     container_name: poc-ext-gitea
     restart: unless-stopped
     environment:

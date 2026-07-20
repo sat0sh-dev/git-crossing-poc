@@ -27,6 +27,9 @@ GERRIT_IMAGE=<internal-registry>/gerrit:3.12.9
 OBSERVER_IMAGE=<internal-registry>/git-crossing-observer:0.1
 ```
 
+既定の外部取得先はDocker Hubへ集約しています。Proxy／Firewallへ登録する接続先と、
+工程ごとの必要性は[外部接続先とホワイトリスト](network-allowlist.md)を参照してください。
+
 ```bash
 make preflight
 make setup
