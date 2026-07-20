@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Git Crossing Observer</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">INT · EXT · GERRIT</p>
+        <h1>Git Crossing Observer</h1>
+      </div>
+      <div class="controls">
+        <div class="view-switch" role="group" aria-label="view mode">
+          <button id="show-scenario" class="active" type="button">Flow Replay（初見向け）</button>
+          <button id="show-handoff" type="button">Handoff Control</button>
+          <button id="show-graph" type="button">Git Graph</button>
+        </div>
+        <label>
+          Repository
+          <select id="repository"></select>
+        </label>
+        <label>
+          Filter
+          <input id="filter" type="search" placeholder="hash / Change-Id / branch" />
+        </label>
+        <button id="refresh" class="primary">Fetch & Refresh</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="statusbar">
+        <span id="status">Loading…</span>
+        <span id="auth-status"></span>
+      </section>
+
+      <section id="scenario-view" class="scenario-view">
+        <header class="scenario-header">
+          <div>
+            <p class="eyebrow">OPERATION REPLAY</p>
+            <h2 id="scenario-title">変更の移動をステップで確認</h2>
+            <p id="scenario-summary">実行済みイベントを安全にリプレイします。</p>
+          </div>
+          <div class="scenario-identity">
+            <span>Change-Id</span>
+            <code id="scenario-change-id">—</code>
+          </div>
+        </header>
+
+        <div class="access-boundaries" aria-label="repository access boundaries">
+          <strong>ACCESS BOUNDARY</strong>
+          <span><b>自社開発者</b><i>→</i>Intのみ</span>
+          <span><b>Gitメンテナー</b><i>→</i>Int + Ext</span>
+          <span><b>サプライヤー開発者</b><i>→</i>Ext + Gerrit</span>
+          <em>自社開発者はGerritへ直接アクセスしません</em>
+        </div>
+
+        <section class="flow-map" aria-label="overall repository flow">
+          <header>
+            <div>
+              <strong>まず全体像</strong>
+              <span>変更はExt-Orgを境界として往復します。矢印はデータの移動方向です。</span>
+            </div>
+            <div class="flow-map-legend"><b>→ Push</b><b>⇢ Pull</b><b class="denied">× 直接アクセス不可</b></div>
+          </header>
+          <div class="flow-track">
+            <div class="flow-node company"><small>自社領域</small><strong>Int-Org</strong><span>supplier baseline</span></div>
+            <div class="flow-arrow pull"><b>⇢</b><span>自社開発者がPull</span></div>
+            <div class="flow-node workspace"><small>自社開発者</small><strong>Company WS</strong><span>開発・commit</span></div>
+            <div class="flow-arrow push"><b>→</b><span>IntへPush</span></div>
+            <div class="flow-node company"><small>Gitメンテナー</small><strong>Int-Org</strong><span>staging作成</span></div>
+            <div class="flow-arrow push"><b>→</b><span>払い出し</span></div>
+            <div class="flow-node boundary"><small>境界</small><strong>Ext-Org</strong><span>規定branch</span></div>
+            <div class="flow-arrow pull"><b>⇢</b><span>SupplierがPull</span></div>
+            <div class="flow-node supplier"><small>サプライヤー</small><strong>Supplier WS</strong><span>作業・確認</span></div>
+            <div class="flow-arrow push"><b>→</b><span>review upload</span></div>
+            <div class="flow-node gerrit"><small>サプライヤー領域</small><strong>Gerrit</strong><span>Review / Submit</span></div>
+            <div class="flow-arrow returning"><b>→</b><span>レビュー済みを返却</span></div>
+            <div class="flow-node boundary"><small>境界</small><strong>Ext-Org</strong><span>return branch</span></div>
+            <div class="flow-arrow pull"><b>⇢</b><span>メンテナーが受領</span></div>
+            <div class="flow-node company"><small>自社領域</small><strong>Int-Org</strong><span>mirror更新</span></div>
+          </div>
+          <div class="flow-denied">
+            <span>自社開発者 <b>×</b> Gerrit</span>
+            <span>サプライヤー開発者 <b>×</b> Int-Org</span>
+          </div>
+        </section>
+
+        <nav id="scenario-progress" class="scenario-progress" aria-label="scenario steps"></nav>
+
+        <div class="scenario-workspace">
+          <article class="step-explanation">
+            <div class="step-number" id="step-number">STEP 1</div>
+            <p class="step-actor"><span id="step-actor">—</span><b id="step-server">—</b><em id="step-source">—</em></p>
+            <h3 id="step-title">開始状態</h3>
+            <p id="step-purpose"></p>
+            <dl class="step-facts">
+              <div><dt>誰が</dt><dd id="fact-who">—</dd></div>
+              <div><dt>どこから</dt><dd id="fact-from">—</dd></div>
+              <div><dt>どこへ</dt><dd id="fact-to">—</dd></div>
+              <div><dt>何をした</dt><dd id="fact-what">—</dd></div>
+            </dl>
+            <p id="step-plain" class="step-plain"></p>
+            <div id="step-result" class="step-result"></div>
+            <details class="technical-details">
+              <summary>技術詳細を見る <span>Gitコマンド・branch・hash</span></summary>
+              <div class="command-caption">
+                <span>実行された操作（参照）</span>
+                <span id="command-kind">Git</span>
+              </div>
+              <pre id="scenario-command" class="scenario-command"></pre>
+            </details>
+          </article>
+
+          <section class="scenario-state">
+            <div class="scenario-state-heading">
+              <div>
+                <span>STATE AFTER THIS STEP</span>
+                <strong id="state-caption">3サーバのbranch pointer</strong>
+              </div>
+              <div class="hash-legend"><i></i>このステップで変化</div>
+            </div>
+            <div id="scenario-servers" class="scenario-servers"></div>
+          </section>
+        </div>
+
+        <footer class="scenario-controls">
+          <button id="scenario-first" class="ghost" type="button">最初へ</button>
+          <button id="scenario-prev" class="ghost" type="button">← 前へ</button>
+          <span id="scenario-position">1 / 10</span>
+          <button id="scenario-next" class="primary" type="button">次へ →</button>
+          <button id="scenario-auto" class="ghost" type="button">▶ 自動再生</button>
+        </footer>
+
+        <details class="beginner-glossary">
+          <summary>用語が分からない場合はこちら</summary>
+          <div>
+            <p><strong>branch</strong><span>コミットを指す作業上の名前です。</span></p>
+            <p><strong>commit hash</strong><span>コミット内容を識別する値です。内容が変わるとhashも変わります。</span></p>
+            <p><strong>Change-Id</strong><span>hashが変わっても同じレビュー系列だと追跡するためのIDです。</span></p>
+            <p><strong>Push</strong><span>手元の変更をGitサーバへ送ります。</span></p>
+            <p><strong>Pull</strong><span>Gitサーバから手元のworkspaceへ取得します。</span></p>
+          </div>
+        </details>
+      </section>
+
+      <section id="handoff-view" class="handoff-view" hidden>
+        <header class="handoff-header">
+          <div>
+            <p class="eyebrow">MULTI-REPOSITORY ACCEPTANCE</p>
+            <h2 id="handoff-title">Handoff-IDで3リポジトリをひとまとめに確認</h2>
+            <p>Change-Idは各リポジトリの変更を追跡し、Handoff-IDは複数リポジトリを同時に受け入れる単位を表します。</p>
+          </div>
+          <div id="handoff-status" class="handoff-status">—</div>
+        </header>
+
+        <div class="handoff-toolbar">
+          <div>
+            <strong>比較する受領状態</strong>
+            <span>実データを壊さず、1件欠落時のGate動作だけを画面上で比較できます。</span>
+          </div>
+          <div class="handoff-mode" role="group" aria-label="handoff simulation mode">
+            <button id="handoff-normal" class="active" type="button">正常系 · 3/3</button>
+            <button id="handoff-partial" type="button">欠落ケース · 2/3</button>
+          </div>
+        </div>
+
+        <div id="handoff-lifecycle" class="handoff-lifecycle" aria-label="handoff lifecycle"></div>
+
+        <div class="handoff-content">
+          <article class="handoff-matrix-card">
+            <header>
+              <div><p class="eyebrow">REPOSITORY MATRIX</p><h3>同じHandoff-IDに含まれる成果物</h3></div>
+              <span id="handoff-source">イベント実測</span>
+            </header>
+            <div class="handoff-matrix-wrap">
+              <table class="handoff-matrix">
+                <thead><tr><th>Repository / Change-Id</th><th>Ext 払い出し</th><th>Gerrit Submit</th><th>Ext 返却</th><th>検証</th><th>Int 反映</th></tr></thead>
+                <tbody id="handoff-rows"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <aside class="acceptance-card">
+            <p class="eyebrow">ATOMIC ACCEPTANCE GATE</p>
+            <h3 id="gate-title">受入判定</h3>
+            <p id="gate-message" class="gate-message"></p>
+            <div id="gate-checks" class="gate-checks"></div>
+            <div id="gate-result" class="gate-result"></div>
+            <p class="gate-note">このPoCのaccept-returnは全件を検証してからIntを更新します。1件でも不足すると全件を反映しません。</p>
+          </aside>
+        </div>
+
+        <section class="handoff-lesson">
+          <strong>Handoff-IDの効果</strong>
+          <div><b>Change-Id</b><span>1リポジトリ内で、amendによりhashが変わっても同じ変更系列を追跡</span></div>
+          <div><b>Handoff-ID</b><span>複数リポジトリを1つの納品単位として束ね、欠落した部分適用を防止</span></div>
+        </section>
+      </section>
+
+      <div id="graph-view" class="graph-view" hidden>
+
+      <section class="graph-legend" aria-label="Git Graph color legend">
+        <div class="node-legend">
+          <span class="legend-node"><i class="outer-sample"></i><i class="inner-sample"></i></span>
+          <span><strong>外円</strong> コミットハッシュ</span>
+          <span><strong>内円</strong> Change-Id</span>
+        </div>
+        <div class="branch-legend">
+          <span><i style="--legend-color:#1976d2"></i>自社開発</span>
+          <span><i style="--legend-color:#e87918"></i>サプライヤー払い出し</span>
+          <span><i style="--legend-color:#8e44ad"></i>Gerritレビュー</span>
+          <span><i style="--legend-color:#2e7d32"></i>サプライヤー返却</span>
+          <span><i style="--legend-color:#455a64"></i>基準ブランチ</span>
+          <span><i style="--legend-color:#78909c"></i>その他</span>
+        </div>
+        <p class="trace-hint">カードに触れると移動経路を表示</p>
+      </section>
+
+      <section id="trace-route" class="trace-route" aria-live="polite">
+        <span class="route-placeholder">カードに触れると、移動元・移動先とhashの変化をここに表示します</span>
+      </section>
+
+      <section id="panes" class="panes" aria-label="three server repositories"></section>
+
+      <section class="section-card">
+        <div class="section-title">
+          <div>
+            <p class="eyebrow">TRACEABILITY</p>
+            <h2>Change-Id correspondence</h2>
+          </div>
+          <p>同じ色は同じ変更系列。hashが違ってもChange-Idで横断します。</p>
+        </div>
+        <div id="mapping" class="mapping"></div>
+      </section>
+
+      <section class="lower-grid">
+        <article class="section-card">
+          <div class="section-title compact">
+            <div>
+              <p class="eyebrow">OPERATIONS</p>
+              <h2>Event timeline</h2>
+            </div>
+            <button id="reload-events" class="ghost">Reload</button>
+          </div>
+          <div id="events" class="events"></div>
+        </article>
+
+        <article class="section-card">
+          <div class="section-title compact">
+            <div>
+              <p class="eyebrow">SAFE TERMINAL</p>
+              <h2>Read-only Git command</h2>
+            </div>
+          </div>
+          <form id="command-form" class="command-form">
+            <div class="command-row">
+              <select id="command-server">
+                <option value="int">Int</option>
+                <option value="ext">Ext</option>
+                <option value="gerrit">Gerrit</option>
+              </select>
+              <select id="command-name"></select>
+            </div>
+            <input id="command-args" placeholder="revision arguments (例: main, main feature)" />
+            <button class="primary" type="submit">Run</button>
+          </form>
+          <pre id="command-output" class="terminal">Select an allowlisted command.</pre>
+        </article>
+      </section>
+      </div>
+    </main>
+
+    <template id="pane-template">
+      <article class="pane">
+        <header class="pane-header">
+          <span class="server-dot"></span>
+          <div>
+            <h2 class="server-name"></h2>
+            <p class="project-path"></p>
+          </div>
+          <span class="commit-count"></span>
+        </header>
+        <div class="refs-panel">
+          <div class="refs-heading">
+            <strong>BRANCH POINTERS</strong>
+            <span>branch → commit</span>
+          </div>
+          <div class="refs"></div>
+        </div>
+        <details class="graph-panel">
+          <summary>Raw Git Graph</summary>
+          <pre class="git-graph"></pre>
+        </details>
+        <div class="commits"></div>
+      </article>
+    </template>
+
+    <script src="/app.js" defer></script>
+  </body>
+</html>

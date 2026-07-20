@@ -1,0 +1,83 @@
+# 社内ネットワークへの持ち込み
+
+このリポジトリだけで、Int Gitea、Ext Gitea、Supplier Gerrit、Observerと、
+初期ユーザー・Organization・製品リポジトリ・metadataリポジトリ・Gerrit projectを構築します。
+実行中に作られる`.env`、`.state/`、`work/`、Podman volumeはGit管理しません。
+
+## 1. 接続可能な社内環境
+
+前提コマンドはPodman、Podman Compose provider、Git、curl、jq、Python 3、repoです。
+
+```bash
+git clone <internal-git-url>/git-crossing-poc.git
+cd git-crossing-poc
+make init
+```
+
+`.env`を確認します。別端末のブラウザからアクセスする場合は`POC_HOST`を
+PoCホストのDNS名またはIPアドレスに変更します。初回構築後に変更するとGiteaのROOT_URLと
+既に登録したrepo manifestが古い値を持つため、初回構築前に決めてください。
+`GITEA_ORG_VISIBILITY`と`GITEA_REPOSITORY_PRIVATE`でPoCリポジトリの公開範囲を選べます。
+
+社内コンテナレジストリを使う場合は、次を社内イメージ名へ変更します。
+
+```text
+GITEA_IMAGE=<internal-registry>/gitea:1.24.7-rootless
+GERRIT_IMAGE=<internal-registry>/gerrit:3.12.9
+OBSERVER_IMAGE=<internal-registry>/git-crossing-observer:0.1
+```
+
+```bash
+make preflight
+make setup
+```
+
+GerritのtokenだけはUIで一度作成します。`http://<POC_HOST>:8080`でadminへBecomeし、
+SettingsのHTTP Credentialsでtokenを作り、`.env`の`GERRIT_ADMIN_TOKEN`へ設定します。
+
+```bash
+./scripts/setup-gerrit.sh
+make scenario
+```
+
+## 2. 外部レジストリへ接続できない環境
+
+インターネット接続可能な同一CPUアーキテクチャの準備端末で、リポジトリとイメージbundleを用意します。
+
+```bash
+make init
+make bundle-images
+```
+
+次を社内環境へ移送します。
+
+```text
+git-crossing-pocリポジトリ
+dist/git-crossing-images.tar
+dist/git-crossing-images.tar.sha256
+```
+
+社内環境でロードし、ビルドとpullを禁止するモードで起動します。
+
+```bash
+./scripts/load-images.sh
+# .env
+OFFLINE_MODE=true
+make setup
+```
+
+`OFFLINE_MODE=true`では`compose up --no-build`を使います。ObserverのContainerfileにある
+Alpine package取得も社内環境では実行されません。
+
+## 自動作成されるもの
+
+- Int／Ext Gitea管理ユーザー
+- `poc` Organization（名称は設定可能）
+- `config/repositories.conf`に定義した製品リポジトリ
+- `manifests`および`handoff-control`リポジトリ
+- 共通Supplier baselineと`main`／`supplier/mirror`
+- repo `default.xml`
+- Gerritの製品projectと初期`main`
+
+初期化スクリプトは同じ構成に対して再実行できます。実データを消して最初から作り直す操作は
+自動では行いません。Podman named volumeを削除する場合は、データ消去を伴うため別途判断してください。

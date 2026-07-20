@@ -1,0 +1,8 @@
+.env
+.state/
+.tools/
+work/
+data/
+dist/
+*.tar
+*.tar.sha256

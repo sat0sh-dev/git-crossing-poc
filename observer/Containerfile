@@ -1,0 +1,18 @@
+FROM docker.io/library/python:3.12-alpine
+
+RUN apk add --no-cache git ca-certificates
+
+WORKDIR /app
+COPY backend /app/backend
+COPY frontend /app/frontend
+
+ENV OBSERVER_HOST=0.0.0.0 \
+    OBSERVER_PORT=8090 \
+    OBSERVER_DATA_DIR=/var/lib/git-observer \
+    OBSERVER_STATE_DIR=/app/state \
+    OBSERVER_REPOSITORIES_FILE=/app/config/repositories.conf
+
+EXPOSE 8090
+VOLUME ["/var/lib/git-observer"]
+
+CMD ["python3", "/app/backend/server.py"]
