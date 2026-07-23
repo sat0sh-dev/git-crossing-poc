@@ -1,6 +1,7 @@
 # GitHub / Gerrit crossing PoC
 
-Int / Ext GitHubを2つのGitea、サプライヤ正本をGerritで模擬し、
+Int / Ext GitHubを1台のGitea上の2つのPrivate Organization、
+サプライヤ正本をGerritで模擬し、
 複数リポジトリのhandoff / returnを確認するPoCです。
 
 このディレクトリはそのまま配布可能なGitリポジトリです。Containerfileだけでなく、
@@ -15,10 +16,15 @@ Gerrit projectの初期設定をスクリプトで再現します。
 
 | サービス | URL | 役割 |
 | --- | --- | --- |
-| Int Gitea | <http://localhost:3000> | mirror、feature、staging |
-| Ext Gitea | <http://localhost:3001> | handoff / return搬送 |
+| Gitea | <http://localhost:3000> | Int / Ext Organizationを収容 |
+| Int Org | <http://localhost:3000/int-org> | mirror、feature、staging。自社開発者とGitメンテナーが所属 |
+| Ext Org | <http://localhost:3000/ext-org> | handoff / return搬送。サプライヤー開発者とGitメンテナーが所属 |
 | Supplier Gerrit | <http://localhost:8080> | review / submit済み正本 |
-| Git Observer | <http://localhost:8090> | 3サーバのrefs、commit、Change-Id、イベントを横断表示 |
+| Git Observer | <http://localhost:8090> | Int Org、Ext Org、Gerritの3面を横断表示 |
+
+Int / Extのリポジトリは`Private`です。OrganizationのTeam所属によって可視性と
+書き込み権限を分けるため、自社開発者からExt、サプライヤー開発者からIntは見えません。
+Gitメンテナーだけが両Organizationへアクセスします。
 
 製品リポジトリは次の3つです。
 
@@ -52,14 +58,15 @@ make preflight
 make setup
 ```
 
-`make init`はGit管理外の`.env`を作り、Gitea管理者パスワードをランダム生成します。
-既に`.env`がある場合は上書きしません。製品リポジトリの目録は
+`make init`はGit管理外の`.env`を作り、Gitea管理者と3つの役割ユーザーのパスワードを
+ランダム生成します。既に`.env`がある場合は値を上書きせず、新しい設定項目だけを補います。
+ログイン名とパスワードは`.env`で確認できます。製品リポジトリの目録は
 `config/repositories.conf`で一元管理し、repo manifestとObserver設定へ反映されます。
 
 初期化では次を行います。
 
-1. Podman Composeで3サーバとObserver Webアプリを起動
-2. Int / Ext Giteaの管理者、組織、リポジトリを作成
+1. Podman ComposeでGitea、Gerrit、Observer Webアプリを起動
+2. Giteaの管理者、役割ユーザー、Int / Ext Organization、Privateリポジトリ、Teamを作成
 3. 3製品リポジトリの共通baselineを作成
 4. `manifests`と`handoff-control`を作成
 
@@ -127,7 +134,7 @@ Change-Idは維持されます。
 初期画面は`Flow Replay`です。操作チュートリアルではなく、現在の実行済みイベントから
 選択リポジトリで最も完全なChange-Id系列を選び、次の10段階をread-onlyで再現します。
 
-1. 3サーバの共通Supplier baseline
+1. Int Org、Ext Org、Gerritの共通Supplier baseline
 2. `repo init` / `repo sync`によるIntからの初回Pullとworkspace作成
 3. 自社開発者のfeature push
 4. Gitメンテナーのstaging作成
@@ -139,7 +146,7 @@ Change-Idは維持されます。
 10. Intのsupplier mirror更新
 
 各ステップでは、実行者、目的、実際の処理に対応するGitコマンド、hashの維持・変更、
-3サーバのbranch pointerスナップショットを表示します。`前へ`、`次へ`、工程番号、
+3面のbranch pointerスナップショットを表示します。`前へ`、`次へ`、工程番号、
 `自動再生`で移動できます。これは保存済みイベントのリプレイであり、画面操作によって
 Gitサーバの状態は変更しません。
 
@@ -199,8 +206,8 @@ git merge-base <revision-a> <revision-b>
 git rev-parse <revision>
 ```
 
-ObserverはGitea/Gerritの内部volumeを直接解析せず、各サーバからread-onlyのbare mirrorを
-取得します。`Fetch & Refresh`を押すと3サーバを再fetchします。
+ObserverはGitea/Gerritの内部volumeを直接解析せず、Int Org、Ext Org、Gerritから
+read-onlyのbare mirrorを取得します。`Fetch & Refresh`を押すと3面を再fetchします。
 
 Gerrit tokenを`.env`へ追加した場合は、Observerへ反映するため再作成します。
 
@@ -225,6 +232,8 @@ compose up -d --build observer
 ## PoC上の制約
 
 - GiteaはGitHub rulesets、GitHub Actions、GitHub監査ログの完全な代替ではありません。
+- Int / Extは同じGiteaプロセスと管理ドメインを共有します。このPoCで検証するのは、
+  PrivateリポジトリとTeamによるOrganization間のアクセス境界です。
 - 認証情報はPoC用です。本番用の値を置かないでください。
 - スクリプトは一意ブランチを再利用しません。同じシナリオを再実行する場合は、
   Handoff ID、feature ID、日付連番を新しくしてください。

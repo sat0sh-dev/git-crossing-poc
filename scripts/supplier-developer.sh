@@ -21,7 +21,7 @@ return_manifest="$workspace/return/$handoff_id.yaml"
 rm -rf "$workspace"
 mkdir -p "$workspace/return"
 
-git clone --quiet --branch "$handoff_branch" "$(git_url "$EXT_URL" handoff-control)" "$workspace/control"
+git clone --quiet --branch "$handoff_branch" "$(ext_git_url supplier handoff-control)" "$workspace/control"
 [[ -f "$handoff_manifest" ]] || die "handoff manifest not found: $handoff_manifest"
 "$POC_ROOT/scripts/validate-manifest.py" "$handoff_manifest"
 
@@ -32,7 +32,7 @@ for ((i = 0; i < count; i++)); do
   path=$(jq -r ".repositories[$i].path" "$handoff_manifest")
   project_encoded=$(urlencode "$path")
   repo_dir="$workspace/repos/$repo_name"
-  git clone --quiet --branch "$handoff_branch" "$(git_url "$EXT_URL" "$repo_name")" "$repo_dir"
+  git clone --quiet --branch "$handoff_branch" "$(ext_git_url supplier "$repo_name")" "$repo_dir"
   git -C "$repo_dir" config user.name "$SUPPLIER_DEVELOPER_NAME"
   git -C "$repo_dir" config user.email "$SUPPLIER_DEVELOPER_EMAIL"
 
@@ -63,10 +63,10 @@ for ((i = 0; i < count; i++)); do
   git -C "$repo_dir" fetch --quiet gerrit main
   [[ "$(git -C "$repo_dir" rev-parse FETCH_HEAD)" == "$submitted_commit" ]] \
     || die "Gerrit main mismatch: $path"
-  if git ls-remote --exit-code "$(git_url "$EXT_URL" "$repo_name")" "refs/heads/$return_branch" >/dev/null 2>&1; then
+  if git ls-remote --exit-code "$(ext_git_url supplier "$repo_name")" "refs/heads/$return_branch" >/dev/null 2>&1; then
     die "return branch already exists: $return_branch"
   fi
-  git -C "$repo_dir" push "$(git_url "$EXT_URL" "$repo_name")" \
+  git -C "$repo_dir" push "$(ext_git_url supplier "$repo_name")" \
     "FETCH_HEAD:refs/heads/$return_branch" >/dev/null
   record_event "$SUPPLIER_DEVELOPER_NAME" publish-return ext "$path" "$return_branch" "" "$submitted_commit" "$(jq -r ".repositories[$i].change_ids[0]" "$handoff_manifest")" "$handoff_id"
   temp_manifest="$return_manifest.tmp"
@@ -82,7 +82,7 @@ mv "$temp_manifest" "$return_manifest"
 "$POC_ROOT/scripts/validate-manifest.py" --return "$return_manifest"
 
 control_return="$workspace/control-return"
-git clone --quiet "$(git_url "$EXT_URL" handoff-control)" "$control_return"
+git clone --quiet "$(ext_git_url supplier handoff-control)" "$control_return"
 git -C "$control_return" checkout -B "$return_branch" origin/main
 mkdir -p "$control_return/return"
 cp "$return_manifest" "$control_return/return/$handoff_id.yaml"

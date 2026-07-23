@@ -9,8 +9,9 @@ require_command podman
 compose ps
 cat <<EOF
 
-Int Gitea:       $INT_URL
-Ext Gitea:       $EXT_URL
+Gitea:           $GITEA_URL
+Int Org:         $GITEA_URL/$INT_GITEA_ORG
+Ext Org:         $GITEA_URL/$EXT_GITEA_ORG
 Supplier Gerrit: $GERRIT_URL
 Git Observer:    $OBSERVER_URL
 EOF

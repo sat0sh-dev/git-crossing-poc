@@ -9,13 +9,18 @@ require_base_tools
 feature_id=${1:-DEMO-001}
 branch="nml/feature/$feature_id"
 workspace="$WORK_DIR/company-developer/$feature_id"
-manifest_url=$(git_url "$INT_URL" manifests)
+manifest_url=$(int_git_url company manifests)
 
 rm -rf "$workspace"
 mkdir -p "$workspace"
 log "Initializing repo workspace for $feature_id"
 (
   cd "$workspace"
+  # The manifest contains credential-free URLs. Inject the company account only
+  # for Git subprocesses spawned by repo, without persisting the password.
+  export GIT_CONFIG_COUNT=1
+  export GIT_CONFIG_KEY_0="url.$(gitea_org_url company "$INT_GITEA_ORG").insteadOf"
+  export GIT_CONFIG_VALUE_0="$GITEA_URL/$INT_GITEA_ORG/"
   repo init -q -u "$manifest_url" -b main -m default.xml
   repo sync -q -c
 )
@@ -35,7 +40,7 @@ commit_change() {
   git -C "$workspace/$path" commit -m "Implement $feature_id in $path" -m "Change-Id: $change_id" >/dev/null
   local new_commit
   new_commit=$(git -C "$workspace/$path" rev-parse HEAD)
-  git -C "$workspace/$path" push "$(git_url "$INT_URL" "$repo_name")" "HEAD:refs/heads/$branch" >/dev/null
+  git -C "$workspace/$path" push "$(int_git_url company "$repo_name")" "HEAD:refs/heads/$branch" >/dev/null
   record_event "$COMPANY_DEVELOPER_NAME" feature-push int "$path" "$branch" "" "$new_commit" "$change_id" ""
   log "Pushed $branch: $path ($change_id)"
 }

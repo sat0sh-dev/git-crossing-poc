@@ -117,7 +117,7 @@ const scenarioMeta = {
 
 function movementFor(step) {
   const movements = {
-    baseline: ["system-bootstrap", "Supplier baseline", "Int / Ext / Gerrit", "3サーバの共通rootを確認"],
+    baseline: ["system-bootstrap", "Supplier baseline", "Int Org / Ext Org / Gerrit", "3面の共通rootを確認"],
     "initial-pull": [step.actor, "Int-Org / supplier/mirror", "Company workspace", "開発元をrepo syncで取得"],
     "feature-push": [step.actor, "Company workspace", "Int-Org / feature branch", "Change-Id付きcommitをPush"],
     "staging-push": [step.actor, "Int-Org / feature branch", "Int-Org / staging branch", "払い出し履歴をcherry-pickで作成"],
@@ -191,7 +191,7 @@ function buildScenario() {
   };
   const steps = [{
     action: "baseline", title: "開始状態: Supplier baselineを同期済み",
-    purpose: "3サーバが共通のroot commitから開始していることを確認します。ここではまだ製品変更を加えません。",
+    purpose: "Int Org、Ext Org、Gerritが共通のroot commitから開始していることを確認します。ここではまだ製品変更を加えません。",
     actor: "system-bootstrap", server: "all", kind: "Read only",
     command: "git log --graph --decorate --oneline --all",
     commit: root, previousCommit: "", hashChange: null, changedRef: "main",
@@ -311,7 +311,7 @@ function renderScenario() {
   $("#scenario-change-id").textContent = scenario.changeId;
   $("#step-number").textContent = `STEP ${state.scenarioStep + 1}`;
   $("#step-actor").textContent = step.actor;
-  $("#step-server").textContent = step.server === "all" ? "3 servers" : serverLabels[step.server];
+  $("#step-server").textContent = step.server === "all" ? "3 logical stores" : serverLabels[step.server];
   const stepSource = $("#step-source");
   stepSource.className = step.derived ? "derived" : step.source === "state" ? "snapshot" : "observed";
   stepSource.textContent = step.derived ? "フロー補完" : step.source === "state" ? "状態スナップショット" : "イベント実測";

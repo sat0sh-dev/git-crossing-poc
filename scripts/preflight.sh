@@ -45,7 +45,8 @@ else
 fi
 
 printf '\nPublic endpoints configured for this host:\n'
-printf '  Int:      %s\n  Ext:      %s\n  Gerrit:   %s\n  Observer: %s\n' \
-  "$INT_URL" "$EXT_URL" "$GERRIT_URL" "$OBSERVER_URL"
+printf '  Gitea:   %s\n  Int Org:  %s/%s\n  Ext Org:  %s/%s\n  Gerrit:   %s\n  Observer: %s\n' \
+  "$GITEA_URL" "$GITEA_URL" "$INT_GITEA_ORG" "$GITEA_URL" "$EXT_GITEA_ORG" \
+  "$GERRIT_URL" "$OBSERVER_URL"
 
 exit "$failed"

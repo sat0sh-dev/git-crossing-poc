@@ -1,7 +1,8 @@
 # 社内ネットワークへの持ち込み
 
-このリポジトリだけで、Int Gitea、Ext Gitea、Supplier Gerrit、Observerと、
-初期ユーザー・Organization・製品リポジトリ・metadataリポジトリ・Gerrit projectを構築します。
+このリポジトリだけで、Int / Ext Organizationを収容する1台のGitea、
+Supplier Gerrit、Observerと、初期ユーザー・Team・Private製品リポジトリ・
+metadataリポジトリ・Gerrit projectを構築します。
 実行中に作られる`.env`、`.state/`、`work/`、Podman volumeはGit管理しません。
 
 ## 1. 接続可能な社内環境
@@ -17,7 +18,8 @@ make init
 `.env`を確認します。別端末のブラウザからアクセスする場合は`POC_HOST`を
 PoCホストのDNS名またはIPアドレスに変更します。初回構築後に変更するとGiteaのROOT_URLと
 既に登録したrepo manifestが古い値を持つため、初回構築前に決めてください。
-`GITEA_ORG_VISIBILITY`と`GITEA_REPOSITORY_PRIVATE`でPoCリポジトリの公開範囲を選べます。
+既定ではOrganizationとリポジトリを`Private`にします。アクセス境界の検証に必要なため、
+`GITEA_ORG_VISIBILITY=private`と`GITEA_REPOSITORY_PRIVATE=true`のまま利用してください。
 
 社内コンテナレジストリを使う場合は、次を社内イメージ名へ変更します。
 
@@ -74,10 +76,11 @@ Alpine package取得も社内環境では実行されません。
 
 ## 自動作成されるもの
 
-- Int／Ext Gitea管理ユーザー
-- `poc` Organization（名称は設定可能）
+- 1名のGitea管理ユーザーと、自社開発者、Gitメンテナー、サプライヤー開発者
+- `int-org`／`ext-org` Organization（名称は設定可能）
+- 自社開発者はIntのみ、サプライヤー開発者はExtのみ、Gitメンテナーは両方に所属するTeam
 - `config/repositories.conf`に定義した製品リポジトリ
-- `manifests`および`handoff-control`リポジトリ
+- 両OrganizationのPrivateな`manifests`および`handoff-control`リポジトリ
 - 共通Supplier baselineと`main`／`supplier/mirror`
 - repo `default.xml`
 - Gerritの製品projectと初期`main`

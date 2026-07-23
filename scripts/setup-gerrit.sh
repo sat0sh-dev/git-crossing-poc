@@ -52,7 +52,7 @@ seed_gerrit_project() {
   local repo_name=$2
   local dir="$WORK_DIR/gerrit-setup/$repo_name"
   local int_remote target
-  int_remote=$(git_url "$INT_URL" "$repo_name")
+  int_remote=$(int_git_url admin "$repo_name")
   target=$(gerrit_git_url "$project")
   if git ls-remote --exit-code "$target" refs/heads/main >/dev/null 2>&1; then
     return 0

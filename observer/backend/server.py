@@ -23,7 +23,10 @@ PORT = int(os.getenv("OBSERVER_PORT", "8090"))
 DATA_DIR = Path(os.getenv("OBSERVER_DATA_DIR", "/var/lib/git-observer"))
 STATE_DIR = Path(os.getenv("OBSERVER_STATE_DIR", "/app/state"))
 STATIC_DIR = Path(__file__).resolve().parent.parent / "frontend"
-GITEA_ORG = os.getenv("GITEA_ORG", "poc")
+INT_GITEA_ORG = os.getenv("INT_GITEA_ORG", "int-org")
+EXT_GITEA_ORG = os.getenv("EXT_GITEA_ORG", "ext-org")
+GITEA_USER = os.getenv("GITEA_ADMIN_USER", "poc-admin")
+GITEA_PASSWORD = os.getenv("GITEA_ADMIN_PASSWORD", "")
 GERRIT_USER = os.getenv("GERRIT_ADMIN_USER", "admin")
 GERRIT_TOKEN = os.getenv("GERRIT_ADMIN_TOKEN", "")
 
@@ -48,13 +51,15 @@ REPOSITORIES = load_repositories()
 
 SERVERS = {
     "int": {
-        "label": "Int Gitea",
-        "base_url": os.getenv("INT_GIT_URL", "http://int-gitea:3000"),
+        "label": f"Gitea / {INT_GITEA_ORG}",
+        "base_url": os.getenv("INT_GIT_URL", "http://gitea:3000"),
+        "org": INT_GITEA_ORG,
         "color": "#1565c0",
     },
     "ext": {
-        "label": "Ext Gitea",
-        "base_url": os.getenv("EXT_GIT_URL", "http://ext-gitea:3000"),
+        "label": f"Gitea / {EXT_GITEA_ORG}",
+        "base_url": os.getenv("EXT_GIT_URL", "http://gitea:3000"),
+        "org": EXT_GITEA_ORG,
         "color": "#2e7d32",
     },
     "gerrit": {
@@ -93,21 +98,30 @@ def target_for(server: str, repo: str) -> GitTarget:
     if server == "gerrit":
         url = f"{base_url}/a/{project_path}"
     else:
-        url = f"{base_url}/{GITEA_ORG}/{repo}.git"
+        url = f"{base_url}/{SERVERS[server]['org']}/{repo}.git"
     return GitTarget(server, repo, project_path, DATA_DIR / server / f"{repo}.git", url)
 
 
 def auth_args(server: str) -> list[str]:
-    if server != "gerrit" or not GERRIT_TOKEN:
-        return []
-    token = base64.b64encode(f"{GERRIT_USER}:{GERRIT_TOKEN}".encode()).decode()
+    if server == "gerrit":
+        if not GERRIT_TOKEN:
+            return []
+        credentials = f"{GERRIT_USER}:{GERRIT_TOKEN}"
+    else:
+        if not GITEA_PASSWORD:
+            return []
+        credentials = f"{GITEA_USER}:{GITEA_PASSWORD}"
+    token = base64.b64encode(credentials.encode()).decode()
     return ["-c", f"http.extraHeader=Authorization: Basic {token}"]
 
 
 def sanitized(text: str) -> str:
-    if GERRIT_TOKEN:
-        text = text.replace(GERRIT_TOKEN, "***")
-    return text.replace(base64.b64encode(f"{GERRIT_USER}:{GERRIT_TOKEN}".encode()).decode(), "***")
+    credentials = [(GERRIT_USER, GERRIT_TOKEN), (GITEA_USER, GITEA_PASSWORD)]
+    for user, secret in credentials:
+        if secret:
+            text = text.replace(secret, "***")
+            text = text.replace(base64.b64encode(f"{user}:{secret}".encode()).decode(), "***")
+    return text
 
 
 def run_git(target: GitTarget, args: list[str], *, timeout: int = 30) -> str:

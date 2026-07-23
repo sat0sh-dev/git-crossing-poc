@@ -17,7 +17,7 @@ rm -rf "$workspace"
 mkdir -p "$workspace"
 
 control_dir="$workspace/control"
-git clone --quiet --branch "$return_branch" "$(git_url "$EXT_URL" handoff-control)" "$control_dir"
+git clone --quiet --branch "$return_branch" "$(ext_git_url maintainer handoff-control)" "$control_dir"
 manifest="$control_dir/return/$handoff_id.yaml"
 "$POC_ROOT/scripts/validate-manifest.py" --return "$manifest"
 
@@ -28,8 +28,8 @@ for ((i = 0; i < count; i++)); do
   handoff_commit=$(jq -r ".repositories[$i].handoff_commit" "$manifest")
   submitted_commit=$(jq -r ".repositories[$i].submitted_commit" "$manifest")
   [[ "$handoff_commit" != "$submitted_commit" ]] || die "hash did not change: $path"
-  int_mirror=$(git ls-remote "$(git_url "$INT_URL" "$repo_name")" "refs/heads/${SUPPLIER_CODE}/mirror" | cut -f1)
-  ext_return=$(git ls-remote "$(git_url "$EXT_URL" "$repo_name")" "refs/heads/$return_branch" | cut -f1)
+  int_mirror=$(git ls-remote "$(int_git_url maintainer "$repo_name")" "refs/heads/${SUPPLIER_CODE}/mirror" | cut -f1)
+  ext_return=$(git ls-remote "$(ext_git_url maintainer "$repo_name")" "refs/heads/$return_branch" | cut -f1)
   gerrit_main=$(git ls-remote "$(gerrit_git_url "$path")" refs/heads/main | cut -f1)
   [[ "$submitted_commit" == "$int_mirror" ]] || die "Int mirror mismatch: $path"
   [[ "$submitted_commit" == "$ext_return" ]] || die "Ext return mismatch: $path"
@@ -38,4 +38,3 @@ for ((i = 0; i < count; i++)); do
 done
 
 log "All repositories passed end-to-end verification"
-

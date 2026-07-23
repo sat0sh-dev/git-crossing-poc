@@ -36,9 +36,7 @@ record_event() {
 }
 
 load_env() {
-  if [[ ! -f "$POC_ROOT/.env" ]]; then
-    "$POC_ROOT/scripts/init-config.sh"
-  fi
+  "$POC_ROOT/scripts/init-config.sh" >/dev/null
   set -a
   # shellcheck disable=SC1091
   source "$POC_ROOT/.env"
@@ -47,15 +45,16 @@ load_env() {
   POC_HOST=${POC_HOST:-localhost}
   OFFLINE_MODE=${OFFLINE_MODE:-false}
   OBSERVER_IMAGE=${OBSERVER_IMAGE:-localhost/git-crossing-observer:0.1}
-  GITEA_ORG_VISIBILITY=${GITEA_ORG_VISIBILITY:-public}
-  GITEA_REPOSITORY_PRIVATE=${GITEA_REPOSITORY_PRIVATE:-false}
+  GITEA_ORG_VISIBILITY=${GITEA_ORG_VISIBILITY:-private}
+  GITEA_REPOSITORY_PRIVATE=${GITEA_REPOSITORY_PRIVATE:-true}
   export POC_HOST OFFLINE_MODE OBSERVER_IMAGE GITEA_ORG_VISIBILITY GITEA_REPOSITORY_PRIVATE
 
-  INT_URL="http://${POC_HOST}:${INT_HTTP_PORT}"
-  EXT_URL="http://${POC_HOST}:${EXT_HTTP_PORT}"
+  GITEA_URL="http://${POC_HOST}:${GITEA_HTTP_PORT}"
+  INT_URL="$GITEA_URL"
+  EXT_URL="$GITEA_URL"
   GERRIT_URL="http://${POC_HOST}:${GERRIT_HTTP_PORT}"
   OBSERVER_URL="http://${POC_HOST}:${OBSERVER_HTTP_PORT}"
-  export INT_URL EXT_URL GERRIT_URL OBSERVER_URL
+  export GITEA_URL INT_URL EXT_URL GERRIT_URL OBSERVER_URL
 }
 
 ensure_podman_service() {
@@ -166,11 +165,34 @@ repo_path_for() {
   return 1
 }
 
-git_url() {
-  local base_url=$1
-  local repo_name=$2
-  local credentials="${GITEA_ADMIN_USER}:$(urlencode "$GITEA_ADMIN_PASSWORD")@"
-  echo "${base_url/http:\/\//http:\/\/${credentials}}/${GITEA_ORG}/${repo_name}.git"
+gitea_role_credentials() {
+  case $1 in
+    admin) printf '%s|%s\n' "$GITEA_ADMIN_USER" "$GITEA_ADMIN_PASSWORD" ;;
+    company) printf '%s|%s\n' "$COMPANY_DEVELOPER_USER" "$COMPANY_DEVELOPER_PASSWORD" ;;
+    maintainer) printf '%s|%s\n' "$GIT_MAINTAINER_USER" "$GIT_MAINTAINER_PASSWORD" ;;
+    supplier) printf '%s|%s\n' "$SUPPLIER_DEVELOPER_USER" "$SUPPLIER_DEVELOPER_PASSWORD" ;;
+    *) die "unknown Gitea role: $1" ;;
+  esac
+}
+
+gitea_git_url() {
+  local role=$1 org=$2 repo_name=$3
+  printf '%s%s.git\n' "$(gitea_org_url "$role" "$org")" "$repo_name"
+}
+
+gitea_org_url() {
+  local role=$1 org=$2 user password
+  IFS='|' read -r user password < <(gitea_role_credentials "$role")
+  local credentials="${user}:$(urlencode "$password")@"
+  echo "${GITEA_URL/http:\/\//http:\/\/${credentials}}/${org}/"
+}
+
+int_git_url() {
+  gitea_git_url "$1" "$INT_GITEA_ORG" "$2"
+}
+
+ext_git_url() {
+  gitea_git_url "$1" "$EXT_GITEA_ORG" "$2"
 }
 
 ensure_clean_dir() {

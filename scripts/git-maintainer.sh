@@ -33,8 +33,8 @@ prepare_handoff() {
   while IFS='|' read -r repo_name path; do
     local repo_dir="$workspace/repos/$repo_name"
     local int_remote ext_remote commits change_ids handoff_commit
-    int_remote=$(git_url "$INT_URL" "$repo_name")
-    ext_remote=$(git_url "$EXT_URL" "$repo_name")
+    int_remote=$(int_git_url maintainer "$repo_name")
+    ext_remote=$(ext_git_url maintainer "$repo_name")
     git clone --quiet "$int_remote" "$repo_dir"
     git -C "$repo_dir" config user.name "$GIT_MAINTAINER_NAME"
     git -C "$repo_dir" config user.email "$GIT_MAINTAINER_EMAIL"
@@ -73,7 +73,7 @@ prepare_handoff() {
   "$POC_ROOT/scripts/validate-manifest.py" "$manifest"
 
   local control_dir="$workspace/control"
-  git clone --quiet "$(git_url "$EXT_URL" handoff-control)" "$control_dir"
+  git clone --quiet "$(ext_git_url maintainer handoff-control)" "$control_dir"
   git -C "$control_dir" checkout -B "$handoff_branch" origin/main
   mkdir -p "$control_dir/handoff"
   cp "$manifest" "$control_dir/handoff/$handoff_id.yaml"
@@ -95,7 +95,7 @@ accept_return() {
   local manifest="$workspace/control/return/$handoff_id.yaml"
   rm -rf "$workspace"
   mkdir -p "$workspace"
-  git clone --quiet --branch "$return_branch" "$(git_url "$EXT_URL" handoff-control)" "$workspace/control"
+  git clone --quiet --branch "$return_branch" "$(ext_git_url maintainer handoff-control)" "$workspace/control"
   [[ -f "$manifest" ]] || die "return manifest not found: $manifest"
   "$POC_ROOT/scripts/validate-manifest.py" --return "$manifest"
 
@@ -108,7 +108,7 @@ accept_return() {
     path=$(jq -r ".repositories[$i].path" "$manifest")
     submitted_commit=$(jq -r ".repositories[$i].submitted_commit" "$manifest")
     repo_dir="$workspace/repos/$repo_name"
-    git clone --quiet --branch "$return_branch" "$(git_url "$EXT_URL" "$repo_name")" "$repo_dir"
+    git clone --quiet --branch "$return_branch" "$(ext_git_url maintainer "$repo_name")" "$repo_dir"
     [[ "$(git -C "$repo_dir" rev-parse HEAD)" == "$submitted_commit" ]] \
       || die "return tip mismatch: $path"
     while read -r change_id; do
@@ -123,7 +123,7 @@ accept_return() {
     repo_name=$(jq -r ".repositories[$i].name" "$manifest")
     submitted_commit=$(jq -r ".repositories[$i].submitted_commit" "$manifest")
     repo_dir="$workspace/repos/$repo_name"
-    int_remote=$(git_url "$INT_URL" "$repo_name")
+    int_remote=$(int_git_url maintainer "$repo_name")
     git -C "$repo_dir" remote add int "$int_remote"
     git -C "$repo_dir" push int "$submitted_commit:refs/heads/${SUPPLIER_CODE}/mirror" >/dev/null
     record_event "$GIT_MAINTAINER_NAME" mirror-update int "$(jq -r ".repositories[$i].path" "$manifest")" "${SUPPLIER_CODE}/mirror" "" "$submitted_commit" "$(jq -r ".repositories[$i].change_ids[0]" "$manifest")" "$handoff_id"

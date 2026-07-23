@@ -1,47 +1,26 @@
 name: ${POC_NAME:-git-crossing-poc}
 
 services:
-  int-gitea:
+  gitea:
     image: ${GITEA_IMAGE:-docker.io/gitea/gitea:1.24.7-rootless}
-    container_name: poc-int-gitea
+    container_name: poc-gitea
     restart: unless-stopped
     environment:
       GITEA__database__DB_TYPE: sqlite3
       GITEA__server__DOMAIN: ${POC_HOST:-localhost}
-      GITEA__server__ROOT_URL: http://${POC_HOST:-localhost}:${INT_HTTP_PORT:-3000}/
+      GITEA__server__ROOT_URL: http://${POC_HOST:-localhost}:${GITEA_HTTP_PORT:-3000}/
       GITEA__server__HTTP_PORT: "3000"
       GITEA__server__SSH_DOMAIN: ${POC_HOST:-localhost}
-      GITEA__server__SSH_PORT: ${INT_SSH_PORT:-2222}
+      GITEA__server__SSH_PORT: ${GITEA_SSH_PORT:-2222}
       GITEA__server__START_SSH_SERVER: "true"
       GITEA__security__INSTALL_LOCK: "true"
       GITEA__service__DISABLE_REGISTRATION: "true"
     ports:
-      - "${INT_HTTP_PORT:-3000}:3000"
-      - "${INT_SSH_PORT:-2222}:2222"
+      - "${GITEA_HTTP_PORT:-3000}:3000"
+      - "${GITEA_SSH_PORT:-2222}:2222"
     volumes:
-      - int-gitea-data:/var/lib/gitea
-      - int-gitea-config:/etc/gitea
-
-  ext-gitea:
-    image: ${GITEA_IMAGE:-docker.io/gitea/gitea:1.24.7-rootless}
-    container_name: poc-ext-gitea
-    restart: unless-stopped
-    environment:
-      GITEA__database__DB_TYPE: sqlite3
-      GITEA__server__DOMAIN: ${POC_HOST:-localhost}
-      GITEA__server__ROOT_URL: http://${POC_HOST:-localhost}:${EXT_HTTP_PORT:-3001}/
-      GITEA__server__HTTP_PORT: "3000"
-      GITEA__server__SSH_DOMAIN: ${POC_HOST:-localhost}
-      GITEA__server__SSH_PORT: ${EXT_SSH_PORT:-2223}
-      GITEA__server__START_SSH_SERVER: "true"
-      GITEA__security__INSTALL_LOCK: "true"
-      GITEA__service__DISABLE_REGISTRATION: "true"
-    ports:
-      - "${EXT_HTTP_PORT:-3001}:3000"
-      - "${EXT_SSH_PORT:-2223}:2222"
-    volumes:
-      - ext-gitea-data:/var/lib/gitea
-      - ext-gitea-config:/etc/gitea
+      - gitea-data:/var/lib/gitea
+      - gitea-config:/etc/gitea
 
   supplier-gerrit:
     image: ${GERRIT_IMAGE:-docker.io/gerritcodereview/gerrit:3.12.9}
@@ -66,15 +45,17 @@ services:
     container_name: poc-git-observer
     restart: unless-stopped
     depends_on:
-      - int-gitea
-      - ext-gitea
+      - gitea
       - supplier-gerrit
     environment:
       OBSERVER_PORT: "8090"
-      INT_GIT_URL: http://int-gitea:3000
-      EXT_GIT_URL: http://ext-gitea:3000
+      INT_GIT_URL: http://gitea:3000
+      EXT_GIT_URL: http://gitea:3000
       GERRIT_GIT_URL: http://supplier-gerrit:8080
-      GITEA_ORG: ${GITEA_ORG:-poc}
+      INT_GITEA_ORG: ${INT_GITEA_ORG:-int-org}
+      EXT_GITEA_ORG: ${EXT_GITEA_ORG:-ext-org}
+      GITEA_ADMIN_USER: ${GITEA_ADMIN_USER:-poc-admin}
+      GITEA_ADMIN_PASSWORD: ${GITEA_ADMIN_PASSWORD:-}
       GERRIT_ADMIN_USER: ${GERRIT_ADMIN_USER:-admin}
       GERRIT_ADMIN_TOKEN: ${GERRIT_ADMIN_TOKEN:-}
       OBSERVER_REPOSITORIES_FILE: /app/config/repositories.conf
@@ -86,10 +67,8 @@ services:
       - ./config:/app/config:ro,Z
 
 volumes:
-  int-gitea-data:
-  int-gitea-config:
-  ext-gitea-data:
-  ext-gitea-config:
+  gitea-data:
+  gitea-config:
   gerrit-git:
   gerrit-index:
   gerrit-cache:
