@@ -16,6 +16,8 @@ secret_tokens = {
     "__COMPANY_DEVELOPER_PASSWORD__",
     "__GIT_MAINTAINER_PASSWORD__",
     "__SUPPLIER_DEVELOPER_PASSWORD__",
+    "__ACTIONS_BOT_PASSWORD__",
+    "__GITEA_RUNNER_REGISTRATION_TOKEN__",
 }
 for token in secret_tokens:
     example = example.replace(token, secrets.token_urlsafe(24))

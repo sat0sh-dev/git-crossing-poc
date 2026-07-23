@@ -1,8 +1,9 @@
 # 社内ネットワークへの持ち込み
 
 このリポジトリだけで、Int / Ext Organizationを収容する1台のGitea、
-Supplier Gerrit、Observerと、初期ユーザー・Team・Private製品リポジトリ・
-metadataリポジトリ・Gerrit projectを構築します。
+Supplier Gerrit、Observer、コンテナ化したGitea Actions runnerと、
+初期ユーザー・Team・Private製品リポジトリ・metadata／integrationリポジトリ・
+Gerrit projectを構築します。
 実行中に作られる`.env`、`.state/`、`work/`、Podman volumeはGit管理しません。
 
 ## 1. 接続可能な社内環境
@@ -27,6 +28,9 @@ PoCホストのDNS名またはIPアドレスに変更します。初回構築後
 GITEA_IMAGE=<internal-registry>/gitea:1.24.7-rootless
 GERRIT_IMAGE=<internal-registry>/gerrit:3.12.9
 OBSERVER_IMAGE=<internal-registry>/git-crossing-observer:0.1
+ACT_RUNNER_IMAGE=<internal-registry>/act_runner:0.2.11
+ACTIONS_TOOLCHAIN_IMAGE=<internal-registry>/gcc:14
+ACTIONS_RUNNER_IMAGE=<internal-registry>/git-crossing-actions-runner:0.1
 ```
 
 既定の外部取得先はDocker Hubへ集約しています。Proxy／Firewallへ登録する接続先と、
@@ -79,8 +83,10 @@ Alpine package取得も社内環境では実行されません。
 - 1名のGitea管理ユーザーと、自社開発者、Gitメンテナー、サプライヤー開発者
 - `int-org`／`ext-org` Organization（名称は設定可能）
 - 自社開発者はIntのみ、サプライヤー開発者はExtのみ、Gitメンテナーは両方に所属するTeam
+- IntだけをreadできるActions botと、コンテナ化したActions runner
 - `config/repositories.conf`に定義した製品リポジトリ
 - 両OrganizationのPrivateな`manifests`および`handoff-control`リポジトリ
+- IntのPrivateな`integration`リポジトリとC++個別／統合workflow
 - 共通Supplier baselineと`main`／`supplier/mirror`
 - repo `default.xml`
 - Gerritの製品projectと初期`main`

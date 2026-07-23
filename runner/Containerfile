@@ -1,0 +1,12 @@
+ARG ACT_RUNNER_IMAGE=docker.io/gitea/act_runner:0.2.11
+ARG ACTIONS_TOOLCHAIN_IMAGE=docker.io/library/gcc:14
+
+FROM ${ACT_RUNNER_IMAGE} AS act-runner
+FROM ${ACTIONS_TOOLCHAIN_IMAGE}
+
+COPY --from=act-runner /usr/local/bin/act_runner /usr/local/bin/act_runner
+COPY --from=act-runner /opt/act/run.sh /opt/act/run.sh
+
+WORKDIR /data
+VOLUME ["/data"]
+ENTRYPOINT ["/opt/act/run.sh"]

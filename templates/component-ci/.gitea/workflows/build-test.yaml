@@ -1,0 +1,40 @@
+name: C++ Build and Test
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    runs-on: cpp-podman
+    env:
+      CI_GITEA_USER: ${{ vars.POC_GITEA_USER }}
+      CI_GITEA_PASSWORD: ${{ secrets.POC_GITEA_PASSWORD }}
+      CI_REPOSITORY: ${{ gitea.repository }}
+      CI_COMMIT: ${{ gitea.sha }}
+    steps:
+      - name: Checkout exact commit from Gitea
+        run: |
+          set -eu
+          git init source
+          git -C source remote add origin \
+            "http://${CI_GITEA_USER}:${CI_GITEA_PASSWORD}@gitea:3000/${CI_REPOSITORY}.git"
+          git -C source fetch --depth 1 origin "${CI_COMMIT}"
+          git -C source checkout --detach FETCH_HEAD
+
+      - name: Build and run unit tests
+        run: |
+          set -eu
+          make -C source clean
+          make -C source test
+
+      - name: Generate build manifest
+        run: |
+          set -eu
+          python3 source/ci/generate-build-manifest.py \
+            --repository "${CI_REPOSITORY}" \
+            --source source \
+            --output source/build/build-manifest.json
+          cat source/build/build-manifest.json

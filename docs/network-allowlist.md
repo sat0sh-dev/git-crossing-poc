@@ -4,8 +4,10 @@
 
 ```text
 docker.io/gitea/gitea:1.24.7-rootless
+docker.io/gitea/act_runner:0.2.11
 docker.io/gerritcodereview/gerrit:3.12.9
 docker.io/library/python:3.12-alpine
+docker.io/library/gcc:14
 ```
 
 ## 通常構築に必要な接続先
@@ -23,10 +25,12 @@ ProxyまたはPull-through cacheがある場合は、個別CDNを直接許可す
 
 ## 実行段階ごとの整理
 
-- `make setup`: Docker HubとAlpine package repositoryを使用する可能性があります。
+- `make setup`: Gitea、Gerrit、Observer、Actions runner/toolchainのためDocker Hubと
+  Alpine package repositoryを使用する可能性があります。
 - `make scenario`: repo本体が未導入なら`gerrit.googlesource.com`を使用します。
 - 構築済みコンテナの日常起動、Git操作、Observer閲覧: 外部接続は不要です。
-- Gitea Actions: 現在は未使用です。導入時はAction取得先を別途管理します。
+- Gitea Actions: workflowはshellだけで構成し、外部Actionを`uses`しないため、
+  構築後はGitHubなどのAction取得先へ接続しません。
 
 ## 外部接続をなくす方法
 

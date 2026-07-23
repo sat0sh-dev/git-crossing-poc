@@ -155,6 +155,7 @@ ensure_gitea_user poc-gitea "$GITEA_ADMIN_USER" "$GITEA_ADMIN_PASSWORD" "$GITEA_
 ensure_gitea_user poc-gitea "$COMPANY_DEVELOPER_USER" "$COMPANY_DEVELOPER_PASSWORD" "$COMPANY_DEVELOPER_EMAIL"
 ensure_gitea_user poc-gitea "$GIT_MAINTAINER_USER" "$GIT_MAINTAINER_PASSWORD" "$GIT_MAINTAINER_EMAIL"
 ensure_gitea_user poc-gitea "$SUPPLIER_DEVELOPER_USER" "$SUPPLIER_DEVELOPER_PASSWORD" "$SUPPLIER_DEVELOPER_EMAIL"
+ensure_gitea_user poc-gitea "$ACTIONS_BOT_USER" "$ACTIONS_BOT_PASSWORD" "$ACTIONS_BOT_EMAIL"
 ensure_org "$GITEA_URL" "$INT_GITEA_ORG"
 ensure_org "$GITEA_URL" "$EXT_GITEA_ORG"
 
@@ -193,6 +194,7 @@ gerrit_url=$GERRIT_URL
 EOF
 
 log "Gitea setup completed"
+"$POC_ROOT/scripts/setup-actions.sh"
 if [[ -z "${GERRIT_ADMIN_USER:-}" || -z "${GERRIT_ADMIN_TOKEN:-}" ]]; then
   cat <<EOF
 

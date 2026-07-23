@@ -21,6 +21,7 @@ Gerrit projectの初期設定をスクリプトで再現します。
 | Ext Org | <http://localhost:3000/ext-org> | handoff / return搬送。サプライヤー開発者とGitメンテナーが所属 |
 | Supplier Gerrit | <http://localhost:8080> | review / submit済み正本 |
 | Git Observer | <http://localhost:8090> | Int Org、Ext Org、Gerritの3面を横断表示 |
+| Gitea Actions runner | Gitea管理画面 | C++個別／統合ビルドを実行するコンテナ |
 
 Int / Extのリポジトリは`Private`です。OrganizationのTeam所属によって可視性と
 書き込み権限を分けるため、自社開発者からExt、サプライヤー開発者からIntは見えません。
@@ -69,6 +70,43 @@ make setup
 2. Giteaの管理者、役割ユーザー、Int / Ext Organization、Privateリポジトリ、Teamを作成
 3. 3製品リポジトリの共通baselineを作成
 4. `manifests`と`handoff-control`を作成
+5. C++ソース、Gitea Actions workflow、Intの`integration`リポジトリを作成
+6. コンテナ化したActions runnerを登録してworkflowを実行
+
+## Gitea ActionsによるC++ビルド
+
+`make setup`にActionsの初期設定も含まれます。次を自動作成します。
+
+- Int Orgだけに所属するread-onlyな`actions-bot`
+- 製品3リポジトリのC++17ライブラリ、単体テスト、`.gitea/workflows/build-test.yaml`
+- Int OrgのPrivateな`integration`リポジトリ
+- Organization Actions secret／variable
+- `poc-cpp-runner` Actions runner
+
+各製品workflowは`main`の正確なcommitをcheckoutし、`make test`を実行します。成功後、
+`build/build-manifest.json`へrepository、commit、compiler、test結果を記録してActionsログへ
+表示します。
+
+統合workflowは製品3リポジトリを取得し、個別ライブラリをビルドして単体テストを実行した後、
+3ライブラリをリンクした統合テストを行います。最後に次を生成してActionsログへ表示します。
+
+- `build/build-manifest.json`: integrationと全componentのcommit、compiler、test結果
+- `build/manifest.xml`: 全componentをcommit hashで固定した`repo`用manifest
+
+状態確認:
+
+```bash
+make actions-status
+make actions-verify
+```
+
+Actions画面は<http://localhost:3000/int-org/integration/actions>です。
+
+runner imageは`docker.io/gitea/act_runner:0.2.11`からrunner binaryを、
+`docker.io/library/gcc:14`からGCC、Git、Pythonを取り込むmulti-stage buildです。
+workflowの`cpp-podman:host`は物理ホストではなく、Podmanで動くrunnerコンテナ内での実行を
+意味します。常駐Podman socketをworkflowへ公開しません。workflowは外部Actionを`uses`せず、
+GitHubへの接続なしで実行できます。
 
 ### Gerritの初回token設定
 
@@ -232,6 +270,8 @@ compose up -d --build observer
 ## PoC上の制約
 
 - GiteaはGitHub rulesets、GitHub Actions、GitHub監査ログの完全な代替ではありません。
+- Actionsのbuild manifestはジョブworkspaceに生成してログへ表示します。このPoCでは
+  artifact保管やRelease添付までは行いません。
 - Int / Extは同じGiteaプロセスと管理ドメインを共有します。このPoCで検証するのは、
   PrivateリポジトリとTeamによるOrganization間のアクセス境界です。
 - 認証情報はPoC用です。本番用の値を置かないでください。
@@ -244,4 +284,6 @@ compose up -d --build observer
 - [運用方針](../docs/repo-branch-operation-policy.md)
 - [PoC実装計画](../docs/poc-implementation-plan.md)
 - [Gitea rootless container documentation](https://docs.gitea.com/1.24/installation/install-with-docker-rootless)
+- [Gitea 1.24 Actions quick start](https://docs.gitea.com/1.24/usage/actions/quickstart)
+- [Gitea 1.24 act_runner documentation](https://docs.gitea.com/1.24/usage/actions/act-runner)
 - [Official Gerrit container](https://gerrit.googlesource.com/docker-gerrit/)

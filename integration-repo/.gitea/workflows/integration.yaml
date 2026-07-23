@@ -1,0 +1,48 @@
+name: Int Integration Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  integration:
+    runs-on: cpp-podman
+    env:
+      CI_GITEA_USER: ${{ vars.POC_GITEA_USER }}
+      CI_GITEA_PASSWORD: ${{ secrets.POC_GITEA_PASSWORD }}
+      CI_GITEA_ORG: ${{ vars.POC_GITEA_ORG }}
+      GITEA_INTERNAL_URL: http://gitea:3000
+      GITEA_PUBLIC_URL: ${{ vars.POC_GITEA_PUBLIC_URL }}
+      CI_REPOSITORY: ${{ gitea.repository }}
+      CI_COMMIT: ${{ gitea.sha }}
+    steps:
+      - name: Checkout integration repository
+        run: |
+          set -eu
+          git init source
+          git -C source remote add origin \
+            "http://${CI_GITEA_USER}:${CI_GITEA_PASSWORD}@gitea:3000/${CI_REPOSITORY}.git"
+          git -C source fetch --depth 1 origin "${CI_COMMIT}"
+          git -C source checkout --detach FETCH_HEAD
+
+      - name: Checkout component repositories
+        run: |
+          set -eu
+          source/ci/checkout-components.sh
+
+      - name: Build components and run all tests
+        run: |
+          set -eu
+          make -C source clean
+          make -C source test
+
+      - name: Generate pinned repo and build manifests
+        run: |
+          set -eu
+          python3 source/ci/generate-integration-manifest.py
+          echo "===== build-manifest.json ====="
+          cat source/build/build-manifest.json
+          echo "===== manifest.xml ====="
+          cat source/build/manifest.xml

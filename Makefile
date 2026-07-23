@@ -1,4 +1,4 @@
-.PHONY: init preflight setup status scenario down bundle-images load-images
+.PHONY: init preflight setup status actions-status actions-verify scenario down bundle-images load-images
 
 init:
 	./scripts/init-config.sh
@@ -11,6 +11,12 @@ setup: preflight
 
 status:
 	./scripts/status.sh
+
+actions-status:
+	./scripts/actions-status.sh
+
+actions-verify:
+	./scripts/verify-actions.sh
 
 scenario:
 	./scripts/run-scenario.sh

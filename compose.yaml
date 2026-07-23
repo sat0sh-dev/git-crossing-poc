@@ -15,12 +15,38 @@ services:
       GITEA__server__START_SSH_SERVER: "true"
       GITEA__security__INSTALL_LOCK: "true"
       GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__actions__ENABLED: "true"
+      GITEA_RUNNER_REGISTRATION_TOKEN: ${GITEA_RUNNER_REGISTRATION_TOKEN:-}
     ports:
       - "${GITEA_HTTP_PORT:-3000}:3000"
       - "${GITEA_SSH_PORT:-2222}:2222"
     volumes:
       - gitea-data:/var/lib/gitea
       - gitea-config:/etc/gitea
+
+  gitea-runner:
+    profiles:
+      - actions
+    build:
+      context: ./runner
+      dockerfile: Containerfile
+      args:
+        ACT_RUNNER_IMAGE: ${ACT_RUNNER_IMAGE:-docker.io/gitea/act_runner:0.2.11}
+        ACTIONS_TOOLCHAIN_IMAGE: ${ACTIONS_TOOLCHAIN_IMAGE:-docker.io/library/gcc:14}
+    image: ${ACTIONS_RUNNER_IMAGE:-localhost/git-crossing-actions-runner:0.1}
+    container_name: poc-gitea-runner
+    restart: unless-stopped
+    depends_on:
+      - gitea
+    environment:
+      CONFIG_FILE: /config.yaml
+      GITEA_INSTANCE_URL: http://gitea:3000
+      GITEA_RUNNER_REGISTRATION_TOKEN: ${GITEA_RUNNER_REGISTRATION_TOKEN:-}
+      GITEA_RUNNER_NAME: ${ACTIONS_RUNNER_NAME:-poc-cpp-runner}
+      GITEA_RUNNER_LABELS: "${ACTIONS_RUNNER_LABEL:-cpp-podman}:host"
+    volumes:
+      - runner-data:/data
+      - ./.state/runner-config.yaml:/config.yaml:ro,Z
 
   supplier-gerrit:
     image: ${GERRIT_IMAGE:-docker.io/gerritcodereview/gerrit:3.12.9}
@@ -73,3 +99,4 @@ volumes:
   gerrit-index:
   gerrit-cache:
   observer-data:
+  runner-data:

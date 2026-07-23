@@ -29,11 +29,25 @@ else
   failed=1
 fi
 
-if [[ "$GITEA_ADMIN_PASSWORD" == "__GENERATE_ON_INIT__" || -z "$GITEA_ADMIN_PASSWORD" ]]; then
+if [[ "$GITEA_ADMIN_PASSWORD" == __*__ || -z "$GITEA_ADMIN_PASSWORD" ]]; then
   echo "NG   GITEA_ADMIN_PASSWORD is not initialized"
   failed=1
 else
   echo "OK   Gitea administrator password is configured"
+fi
+
+if [[ "$ACTIONS_BOT_PASSWORD" == __*__ || -z "$ACTIONS_BOT_PASSWORD" ]]; then
+  echo "NG   ACTIONS_BOT_PASSWORD is not initialized"
+  failed=1
+else
+  echo "OK   Gitea Actions bot password is configured"
+fi
+
+if [[ "$GITEA_RUNNER_REGISTRATION_TOKEN" == __*__ || -z "$GITEA_RUNNER_REGISTRATION_TOKEN" ]]; then
+  echo "NG   GITEA_RUNNER_REGISTRATION_TOKEN is not initialized"
+  failed=1
+else
+  echo "OK   Gitea Actions runner token is configured"
 fi
 
 repo_count=$(repo_specs | wc -l | tr -d ' ')

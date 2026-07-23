@@ -14,4 +14,5 @@ Int Org:         $GITEA_URL/$INT_GITEA_ORG
 Ext Org:         $GITEA_URL/$EXT_GITEA_ORG
 Supplier Gerrit: $GERRIT_URL
 Git Observer:    $OBSERVER_URL
+Gitea Actions:   $GITEA_URL/$INT_GITEA_ORG/integration/actions
 EOF
