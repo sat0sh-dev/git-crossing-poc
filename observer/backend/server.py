@@ -10,7 +10,9 @@ import re
 import shlex
 import subprocess
 import threading
+import urllib.error
 import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -73,6 +75,10 @@ CHANGE_ID_RE = re.compile(r"^Change-Id:\s*(I[0-9a-fA-F]{40})\s*$", re.MULTILINE)
 HANDOFF_ID_RE = re.compile(r"(?:^|\b)(HANDOFF-\d{4}-\d{3})(?:\b|$)")
 SAFE_REV_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/@{}^~:+-]*(?:\.{2,3}[A-Za-z0-9._/@{}^~:+-]+)?$")
 LOCKS: dict[str, threading.Lock] = {}
+ACTION_RUN_FIELDS = (
+    "id", "name", "status", "run_number", "event", "head_branch", "head_sha",
+    "display_title", "created_at", "updated_at", "url",
+)
 
 
 @dataclass(frozen=True)
@@ -313,6 +319,57 @@ def load_events() -> list[dict[str, Any]]:
     return events[-300:]
 
 
+def gitea_api(path: str) -> Any:
+    if not GITEA_PASSWORD:
+        raise ObserverError("Gitea credentials are not configured")
+    base_url = SERVERS["int"]["base_url"].rstrip("/")
+    credentials = base64.b64encode(f"{GITEA_USER}:{GITEA_PASSWORD}".encode()).decode()
+    request = urllib.request.Request(
+        f"{base_url}{path}",
+        headers={"Accept": "application/json", "Authorization": f"Basic {credentials}"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode(errors="replace").strip()
+        raise ObserverError(f"Gitea API returned HTTP {exc.code}: {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        raise ObserverError(f"Gitea API request failed: {exc}") from exc
+
+
+def actions_status() -> dict[str, Any]:
+    runner_payload = gitea_api("/api/v1/admin/actions/runners")
+    runners = [
+        {
+            "name": runner.get("name", ""),
+            "status": runner.get("status", "unknown"),
+            "busy": bool(runner.get("busy", False)),
+            "labels": [
+                label.get("name", "")
+                for label in runner.get("labels", [])
+                if isinstance(label, dict) and label.get("name")
+            ],
+        }
+        for runner in runner_payload.get("runners", [])
+        if isinstance(runner, dict)
+    ]
+    runs = []
+    for repo in [*REPOSITORIES, "integration"]:
+        path = (
+            f"/api/v1/repos/{urllib.parse.quote(INT_GITEA_ORG, safe='')}/"
+            f"{urllib.parse.quote(repo, safe='')}/actions/tasks?limit=1"
+        )
+        try:
+            payload = gitea_api(path)
+            latest = (payload.get("workflow_runs") or [None])[0]
+            run = {field: latest.get(field) for field in ACTION_RUN_FIELDS} if latest else None
+            runs.append({"repository": repo, "run": run})
+        except ObserverError as exc:
+            runs.append({"repository": repo, "run": None, "error": sanitized(str(exc))})
+    return {"org": INT_GITEA_ORG, "runners": runners, "runs": runs}
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = "GitObserver/0.1"
 
@@ -380,6 +437,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             if parsed.path == "/api/events":
                 self.json_response({"events": load_events()})
+                return
+            if parsed.path == "/api/actions":
+                self.json_response(actions_status())
                 return
         except (ObserverError, subprocess.SubprocessError) as exc:
             self.json_response({"error": sanitized(str(exc))}, HTTPStatus.BAD_REQUEST)

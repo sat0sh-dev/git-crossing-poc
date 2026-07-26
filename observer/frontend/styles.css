@@ -253,6 +253,90 @@ main { padding: 18px 20px 40px; }
 .branch-legend span { gap: 5px; white-space: nowrap; }
 .branch-legend i { width: 18px; height: 4px; border-radius: 2px; background: var(--legend-color); }
 .trace-hint { flex: 0 0 auto; margin: 0; padding-left: 10px; border-left: 1px solid var(--border); color: #b05d17; font-weight: 800; white-space: nowrap; }
+.graph-mode-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 10px; padding: 13px 15px; border: 1px solid var(--border); border-radius: 8px; background: white; box-shadow: 0 5px 16px rgb(33 45 55 / 5%); }
+.graph-mode-toolbar > div:first-child { display: grid; gap: 2px; }
+.graph-mode-toolbar .eyebrow { margin: 0; font-size: 8px; }
+.graph-mode-toolbar strong { color: #27363e; font-size: 13px; }
+.graph-mode-toolbar span { color: #6b7880; font-size: 9px; }
+.graph-mode-switch { display: flex; flex: 0 0 auto; gap: 3px; padding: 3px; border-radius: 7px; background: #e4eaed; }
+.graph-mode-switch button { min-height: 31px; padding: 5px 11px; color: #627079; background: transparent; font-size: 9px; }
+.graph-mode-switch button.active { color: white; background: #263740; box-shadow: 0 2px 5px rgb(30 42 50 / 18%); }
+.tree-lane-view { margin-bottom: 14px; }
+.tree-direction { display: flex; align-items: center; gap: 10px; margin: 0 5px 7px 186px; color: #718089; font-size: 8px; font-weight: 750; }
+.tree-direction span { white-space: nowrap; }
+.tree-direction b { color: #34444d; font-size: 8px; letter-spacing: .08em; }
+.tree-direction i { position: relative; width: 100%; height: 2px; background: linear-gradient(90deg, #aab5bb, #52636d); }
+.tree-direction i::after { position: absolute; top: 50%; right: -1px; width: 7px; height: 7px; border-top: 2px solid #52636d; border-right: 2px solid #52636d; content: ""; transform: translateY(-50%) rotate(45deg); }
+.tree-lanes { display: grid; gap: 9px; }
+.tree-repository-lane { display: grid; grid-template-columns: 178px minmax(0, 1fr); min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: white; box-shadow: var(--shadow); }
+.tree-lane-header { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 14px 13px; border-right: 1px solid #dce3e6; background: linear-gradient(135deg, color-mix(in srgb, var(--server-color) 7%, white), white); }
+.tree-lane-header > div { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.tree-lane-header > div > i { flex: 0 0 7px; width: 7px; height: 36px; border-radius: 3px; background: var(--server-color); }
+.tree-lane-header > div > span { display: grid; min-width: 0; gap: 2px; }
+.tree-lane-header strong { overflow: hidden; color: #26353d; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.tree-lane-header small { overflow: hidden; color: #738088; font: 8px ui-monospace, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.tree-lane-count { align-self: flex-start; padding: 4px 7px; border-radius: 10px; color: #5f6e76; background: #e9eef0; font-size: 8px; font-weight: 800; }
+.tree-lane-scroll { min-width: 0; overflow-x: auto; overflow-y: hidden; background:
+  linear-gradient(90deg, rgb(255 255 255 / 0%) 0%, rgb(255 255 255 / 0%) 94%, rgb(50 65 75 / 5%) 100%),
+  repeating-linear-gradient(90deg, #fbfcfc 0, #fbfcfc 83px, #f6f8f9 84px);
+}
+.tree-lane-canvas { position: relative; }
+.tree-lane-svg { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; }
+.tree-edge { fill: none; stroke-linecap: round; }
+.tree-edge.passive { stroke-width: 2.2; opacity: .53; }
+.tree-edge.strong { stroke-width: 4; opacity: .96; filter: drop-shadow(0 1px 1px rgb(30 45 55 / 12%)); }
+.tree-commit { position: absolute; z-index: 2; width: 158px; height: 82px; min-height: 0; padding: 0; overflow: visible; border: 0; color: #34434c; background: transparent; transform: translate(-50%, -36px); }
+.tree-commit:hover, .tree-commit:focus-visible { z-index: 5; outline: none; }
+.tree-commit:hover .tree-commit-label, .tree-commit:focus-visible .tree-commit-label { color: #172129; background: white; box-shadow: 0 2px 8px rgb(30 42 50 / 16%); }
+.tree-commit.filtered-out { opacity: .14; filter: grayscale(1); }
+.tree-ref-tags { position: absolute; top: 0; left: 50%; display: flex; align-items: center; justify-content: center; gap: 3px; max-width: 164px; transform: translateX(-50%); }
+.tree-ref-tags i { max-width: 118px; padding: 2px 5px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--branch-color) 55%, white); border-radius: 4px; color: var(--branch-color); background: color-mix(in srgb, var(--branch-color) 8%, white); font: 800 7px ui-monospace, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.tree-node-symbol { position: absolute; top: 27px; left: 50%; display: grid; place-items: center; width: 19px; height: 19px; border: 4px solid var(--hash-color); border-radius: 50%; background: white; box-shadow: 0 0 0 2px white; transform: translateX(-50%); }
+.tree-node-symbol i { width: 7px; height: 7px; border-radius: 50%; background: var(--change-color); }
+.tree-commit.root .tree-node-symbol { box-shadow: 0 0 0 3px #dfe5e8; }
+.tree-commit.tip .tree-node-symbol { box-shadow: 0 0 0 3px color-mix(in srgb, var(--hash-color) 16%, white); }
+.tree-commit.root.tip .tree-node-symbol { box-shadow: 0 0 0 3px #dfe5e8; }
+.tree-action-badge { position: absolute; top: 27px; left: calc(50% + 16px); padding: 2px 5px; border: 1px solid currentcolor; border-radius: 9px; background: white; font-size: 6px; font-weight: 900; letter-spacing: .03em; white-space: nowrap; }
+.tree-action-badge.success { color: #28733c; }
+.tree-action-badge.failure { color: #b63e34; }
+.tree-action-badge.running { color: #1f67a8; }
+.tree-action-badge.waiting, .tree-action-badge.unknown { color: #7a6a24; }
+.tree-commit-label { position: absolute; top: 50px; left: 50%; display: grid; width: 150px; gap: 1px; padding: 2px 5px 3px; border-radius: 4px; line-height: 1.15; transform: translateX(-50%); transition: background .12s, box-shadow .12s; }
+.tree-commit-label b { position: absolute; top: -24px; left: 50%; padding: 2px 4px; border-radius: 3px; color: white; background: #455a64; font-size: 6px; letter-spacing: .08em; transform: translateX(-50%); }
+.tree-commit-label code { color: #4b5b64; font-size: 8px; font-weight: 850; }
+.tree-commit-label small { overflow: hidden; color: #66747c; font-size: 7px; text-overflow: ellipsis; white-space: nowrap; }
+.commit-detail-view { display: block; }
+.actions-results-card { overflow: hidden; margin: 14px 0 0; border: 1px solid var(--border); border-radius: 9px; background: white; box-shadow: var(--shadow); }
+.actions-results-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 17px; border-bottom: 1px solid var(--border); background: linear-gradient(115deg, #fff, #f5f8f9); }
+.actions-results-header h2 { margin-bottom: 2px; font-size: 18px; }
+.actions-results-header p:last-child { margin: 0; color: var(--muted); font-size: 9px; }
+.actions-overview { display: flex; align-items: center; gap: 9px; }
+.actions-overview > span { padding: 5px 8px; border-radius: 11px; font-size: 8px; font-weight: 850; }
+.actions-overview > span.online { color: #226a36; background: #e8f5ea; }
+.actions-overview > span.offline { color: #a63a31; background: #fdebea; }
+.actions-overview > strong { padding: 7px 9px; border: 1px solid currentcolor; border-radius: 5px; font-size: 9px; letter-spacing: .04em; }
+.actions-overview > strong.success { color: #28733c; background: #eff9f0; }
+.actions-overview > strong.incomplete { color: #a94736; background: #fff2ef; }
+.actions-overview button { min-height: 29px; padding: 4px 8px; font-size: 8px; }
+.actions-runs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: #dfe5e8; }
+.action-run-card { min-width: 0; padding: 12px 13px; background: white; }
+.action-run-card.integration { background: linear-gradient(135deg, #fff8ed, white 70%); box-shadow: inset 4px 0 #e38222; }
+.action-run-heading { display: flex; align-items: start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.action-run-heading > div { display: grid; min-width: 0; gap: 2px; }
+.action-run-heading small { color: #88939a; font-size: 7px; font-weight: 850; letter-spacing: .1em; }
+.action-run-heading strong { overflow: hidden; color: #2c3b43; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.action-status { flex: 0 0 auto; padding: 4px 6px; border-radius: 4px; font-size: 7px; font-weight: 900; letter-spacing: .06em; }
+.action-status.success { color: #216b36; background: #e3f3e6; }
+.action-status.failure { color: #aa342c; background: #fde4e1; }
+.action-status.running { color: #175f9d; background: #e1effa; }
+.action-status.waiting, .action-status.unknown { color: #75651e; background: #f5efcf; }
+.action-run-details { display: grid; gap: 5px; margin: 0; }
+.action-run-details > div { display: grid; grid-template-columns: 49px minmax(0, 1fr); gap: 5px; }
+.action-run-details dt { color: #8a959b; font-size: 7px; font-weight: 850; text-transform: uppercase; }
+.action-run-details dd { margin: 0; overflow: hidden; color: #53616a; font: 8px ui-monospace, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.action-run-link { display: inline-block; margin-top: 9px; color: #335f7a; font-size: 8px; font-weight: 800; text-decoration: none; }
+.action-run-link:hover { text-decoration: underline; }
+.action-run-empty { min-height: 44px; margin: 0; color: var(--muted); font-size: 8px; }
 .trace-route { display: flex; align-items: center; gap: 14px; min-height: 58px; margin-bottom: 12px; padding: 8px 12px; overflow-x: auto; border: 1px solid #ccd5da; border-radius: 7px; color: #53616a; background: #eaf0f3; font-size: 10px; }
 .route-placeholder { width: 100%; color: #738089; text-align: center; }
 .route-meta { display: grid; flex: 0 0 190px; gap: 3px; padding-right: 12px; border-right: 1px solid #c5d0d6; }

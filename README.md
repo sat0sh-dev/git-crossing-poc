@@ -102,6 +102,13 @@ make actions-verify
 
 Actions画面は<http://localhost:3000/int-org/integration/actions>です。
 
+Observerの<http://localhost:8090>で`Git Graph`を開くと、`Actions Results`に製品3件と
+integrationの最新workflow結果、run番号、対象branch / commit、終了日時、runner状態を
+表示します。選択中製品のIntツリーでは、workflow対象commitがGit mirrorへ取得済みの場合、
+そのcommitにも`Actions PASS`などのステータスが付きます。結果はGitea APIからread-onlyで
+取得し、各カードからGiteaのrun画面を開けます。`Reload`でActions結果だけを、画面上部の
+`Fetch & Refresh`でActions結果と選択リポジトリのGit mirrorを再取得できます。
+
 runner imageは`docker.io/gitea/act_runner:0.2.11`からrunner binaryを、
 `docker.io/library/gcc:14`からGCC、Git、Pythonを取り込むmulti-stage buildです。
 workflowの`cpp-podman:host`は物理ホストではなく、Podmanで動くrunnerコンテナ内での実行を
@@ -200,7 +207,11 @@ Git状態から作った開始点は`状態スナップショット`、イベン
 各工程を`誰が`、`どこから`、`どこへ`、`何をした`の4項目で説明します。Gitコマンド、
 branch、hashは折り畳みの`技術詳細`へ置き、用語集から基本用語を確認できます。
 
-上部の`Git Graph`へ切り替えると、従来の詳細ビューを表示します。
+上部の`Git Graph`へ切り替えると、Int / Ext / Gerritを縦に積んだ`Tree Lanes`を
+最初に表示します。各レーンは左のrootから右のbranch tipへ進む1本のGitツリーです。
+分岐、合流、現在のbranch位置を3サーバで同じ向きに比較できます。コミットノードを
+選択すると`Commit Details`へ切り替わり、hash、Change-Id、Author、Committerなどを
+確認できます。
 
 `Handoff Control`へ切り替えると、最新のHandoff-IDに含まれる3リポジトリを
 1つの受入単位として表示します。払い出し、Gerrit Submit、返却、検証、Int反映を
@@ -210,6 +221,9 @@ branch、hashは折り畳みの`技術詳細`へ置き、用語集から基本�
 Handoff-IDによる部分適用防止の効果を確認できます。
 
 - 製品リポジトリの切り替え
+- Int / Ext / Gerritを縦に積み、rootからbranch tipへ左から右に読む`Tree Lanes`
+- `Tree Lanes`のコミットを選択して対応する`Commit Details`へ移動
+- フィルター中も親子線を切らず、非該当コミットだけを薄くして履歴の文脈を維持
 - 全refsとcommit graph相当の時系列表示
 - 各ペインに`git log --all --graph --decorate --oneline`のGit Graph表示
 - ペインごとに1枚のSVGでrootから全branch tipまでを結ぶ連続Git DAG

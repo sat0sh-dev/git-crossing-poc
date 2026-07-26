@@ -1,4 +1,7 @@
-const state = { config: null, data: null, events: [], filter: "", scenario: null, scenarioStep: 0, scenarioTimer: null, handoffMode: "normal" };
+const state = {
+  config: null, data: null, events: [], filter: "", scenario: null, scenarioStep: 0,
+  scenarioTimer: null, handoffMode: "normal", graphMode: "tree", actions: null,
+};
 const serverOrder = ["int", "ext", "gerrit"];
 const serverLabels = { int: "Int", ext: "Ext", gerrit: "Gerrit" };
 let activeTraceCard = null;
@@ -26,6 +29,19 @@ function shortDate(value) {
   return new Intl.DateTimeFormat("ja-JP", {
     month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
   }).format(new Date(value));
+}
+
+function actionStatus(status) {
+  const value = (status || "unknown").toLowerCase();
+  if (["success", "passed"].includes(value)) return { key: "success", label: "PASS", symbol: "✓" };
+  if (["failure", "failed", "cancelled", "canceled"].includes(value)) {
+    return { key: "failure", label: value.startsWith("cancel") ? "CANCELLED" : "FAIL", symbol: "×" };
+  }
+  if (["running", "in_progress"].includes(value)) return { key: "running", label: "RUNNING", symbol: "●" };
+  if (["waiting", "queued", "pending", "blocked"].includes(value)) {
+    return { key: "waiting", label: value.toUpperCase(), symbol: "○" };
+  }
+  return { key: "unknown", label: value.toUpperCase(), symbol: "?" };
 }
 
 function matchesFilter(commit) {
@@ -385,6 +401,17 @@ function setView(view) {
   $("#show-handoff").classList.toggle("active", handoff);
   $("#show-graph").classList.toggle("active", graph);
   $("#filter").disabled = !graph;
+  if (graph) setGraphMode(state.graphMode);
+}
+
+function setGraphMode(mode) {
+  state.graphMode = mode;
+  const tree = mode === "tree";
+  $("#tree-lane-view").hidden = !tree;
+  $("#commit-detail-view").hidden = tree;
+  $("#show-tree-lanes").classList.toggle("active", tree);
+  $("#show-commit-details").classList.toggle("active", !tree);
+  if (tree) stopTrace();
 }
 
 function latestHandoff() {
@@ -740,6 +767,181 @@ function graphCanvas(commits, layouts) {
   return svg;
 }
 
+function treeLaneCanvas(commits, server) {
+  const layouts = buildGraphLayout(commits);
+  const maxLanes = Math.max(1, ...layouts.map((layout) => layout.maxLanes));
+  const columnWidth = 150;
+  const sidePadding = 90;
+  const laneGap = 88;
+  const graphTop = 68;
+  const width = Math.max(900, sidePadding * 2 + Math.max(0, commits.length - 1) * columnWidth);
+  const height = Math.max(158, graphTop + Math.max(0, maxLanes - 1) * laneGap + 82);
+  const nodeX = (index) => sidePadding + (commits.length - 1 - index) * columnWidth;
+  const laneY = (lane) => graphTop + lane * laneGap;
+
+  const canvas = document.createElement("div");
+  canvas.className = "tree-lane-canvas";
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+
+  const svg = svgElement("svg", {
+    class: "tree-lane-svg",
+    viewBox: `0 0 ${width} ${height}`,
+    "aria-label": `${serverLabels[server]} Git commit tree from root to branch tips`,
+  });
+  const addEdge = (x1, fromLane, x2, toLane, color, strong = false) => {
+    const middle = (x1 + x2) / 2;
+    svg.append(svgElement("path", {
+      d: `M ${x1} ${laneY(fromLane)} C ${middle} ${laneY(fromLane)}, ${middle} ${laneY(toLane)}, ${x2} ${laneY(toLane)}`,
+      class: `tree-edge ${strong ? "strong" : "passive"}`,
+      stroke: color,
+    }));
+  };
+  layouts.forEach((layout, index) => {
+    const x = nodeX(index);
+    const right = x + columnWidth / 2;
+    const left = x - columnWidth / 2;
+    layout.passiveEdges.forEach((edge) =>
+      addEdge(right, edge.from, left, edge.to, edge.color));
+    const activeColor = layout.parentEdges[0]?.color || layout.branch.color;
+    if (!layout.isNewLane) addEdge(right, layout.lane, x, layout.lane, activeColor, true);
+    layout.parentEdges.forEach((edge) =>
+      addEdge(x, edge.from, left, edge.to, edge.color, true));
+  });
+  canvas.append(svg);
+
+  commits.forEach((commit, index) => {
+    const layout = layouts[index];
+    const marker = document.createElement("button");
+    marker.type = "button";
+    marker.className = "tree-commit";
+    marker.dataset.server = server;
+    marker.dataset.hash = commit.hash;
+    if (!commit.parents.length) marker.classList.add("root");
+    if (commit.refs.length) marker.classList.add("tip");
+    if (state.filter && !matchesFilter(commit)) marker.classList.add("filtered-out");
+    marker.style.left = `${nodeX(index)}px`;
+    marker.style.top = `${laneY(layout.lane)}px`;
+    marker.style.setProperty("--hash-color", colorFor(`hash:${commit.hash}`));
+    marker.style.setProperty(
+      "--change-color",
+      commit.change_ids.length ? colorFor(commit.change_ids[0]) : "#a7b0b5",
+    );
+    marker.title = [
+      commit.subject,
+      `hash: ${commit.hash}`,
+      commit.change_ids[0] ? `Change-Id: ${commit.change_ids[0]}` : "Change-Id: —",
+      commit.refs.length ? `refs: ${commit.refs.join(", ")}` : "ancestry commit",
+    ].join("\n");
+    marker.setAttribute(
+      "aria-label",
+      `${serverLabels[server]} ${commit.short_hash} ${commit.subject}` +
+        (commit.refs.length ? `, branch tip ${commit.refs.join(", ")}` : ""),
+    );
+
+    const refs = document.createElement("span");
+    refs.className = "tree-ref-tags";
+    if (commit.refs.length) {
+      for (const ref of commit.refs.slice(0, 2)) {
+        const tag = document.createElement("i");
+        tag.textContent = `${ref === "main" ? "★ " : ""}${ref}`;
+        tag.style.setProperty("--branch-color", businessBranchFor([ref]).color);
+        refs.append(tag);
+      }
+      if (commit.refs.length > 2) {
+        const more = document.createElement("i");
+        more.textContent = `+${commit.refs.length - 2}`;
+        more.style.setProperty("--branch-color", defaultBranch.color);
+        refs.append(more);
+      }
+    }
+
+    const symbol = document.createElement("span");
+    symbol.className = "tree-node-symbol";
+    symbol.append(document.createElement("i"));
+    const label = document.createElement("span");
+    label.className = "tree-commit-label";
+    const hash = document.createElement("code");
+    hash.textContent = commit.short_hash;
+    const subject = document.createElement("small");
+    subject.textContent = commit.subject;
+    label.append(hash, subject);
+    if (!commit.parents.length) {
+      const root = document.createElement("b");
+      root.textContent = "ROOT";
+      label.prepend(root);
+    }
+    const actionRun = server === "int"
+      ? state.actions?.runs?.find((entry) => entry.repository === state.data.repo)?.run
+      : null;
+    if (actionRun?.head_sha === commit.hash) {
+      const status = actionStatus(actionRun.status);
+      const action = document.createElement("span");
+      action.className = `tree-action-badge ${status.key}`;
+      action.textContent = `${status.symbol} Actions ${status.label}`;
+      action.title = `${actionRun.name} · run #${actionRun.run_number}`;
+      marker.append(action);
+    }
+    marker.append(refs, symbol, label);
+    marker.addEventListener("click", () => {
+      setGraphMode("details");
+      requestAnimationFrame(() => {
+        const target = [...document.querySelectorAll(".commit")]
+          .find((candidate) => candidate.dataset.server === server && candidate.dataset.hash === commit.hash);
+        if (!target) return;
+        target.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+        target.focus({ preventScroll: true });
+      });
+    });
+    canvas.append(marker);
+  });
+  return canvas;
+}
+
+function renderTreeLanes() {
+  const container = $("#tree-lanes");
+  if (!container || !state.data) return;
+  container.replaceChildren();
+  for (const server of serverOrder) {
+    const serverState = state.data.states[server];
+    const lane = document.createElement("article");
+    lane.className = "tree-repository-lane";
+    lane.style.setProperty("--server-color", state.config.servers[server].color);
+
+    const header = document.createElement("header");
+    header.className = "tree-lane-header";
+    const identity = document.createElement("div");
+    identity.innerHTML = '<i></i><span><strong></strong><small></small></span>';
+    identity.querySelector("strong").textContent = serverState.label;
+    identity.querySelector("small").textContent = serverState.project_path || "unavailable";
+    const count = document.createElement("span");
+    count.className = "tree-lane-count";
+    if (serverState.error) {
+      count.textContent = "error";
+    } else {
+      const matches = serverState.commits.filter(matchesFilter).length;
+      count.textContent = state.filter
+        ? `${matches} match · ${serverState.commits.length} commits`
+        : `${serverState.commits.length} commits · ${serverState.refs.length} refs`;
+    }
+    header.append(identity, count);
+    lane.append(header);
+
+    if (serverState.error) {
+      const error = document.createElement("div");
+      error.className = "error";
+      error.textContent = serverState.error;
+      lane.append(error);
+    } else {
+      const scroll = document.createElement("div");
+      scroll.className = "tree-lane-scroll";
+      scroll.append(treeLaneCanvas(serverState.commits, server));
+      lane.append(scroll);
+    }
+    container.append(lane);
+  }
+}
+
 function copyButton(value, label) {
   const button = document.createElement("button");
   button.type = "button";
@@ -783,6 +985,7 @@ function commitElement(commit, layout, server) {
   item.tabIndex = 0;
   item.dataset.changeId = changeId;
   item.dataset.hash = commit.hash;
+  item.dataset.server = server;
   item.dataset.serverLabel = serverLabels[server];
   item.dataset.stageLabel = stage.label;
   item.dataset.stageRank = String(stage.rank);
@@ -953,6 +1156,107 @@ function renderMapping() {
   }
 }
 
+function renderActions() {
+  const target = $("#actions-runs");
+  const gate = $("#actions-gate");
+  const runner = $("#actions-runner");
+  if (!target || !state.actions) return;
+  const onlineRunners = state.actions.runners.filter((item) => item.status === "online");
+  const busyRunners = onlineRunners.filter((item) => item.busy);
+  runner.className = onlineRunners.length ? "online" : "offline";
+  runner.textContent = onlineRunners.length
+    ? `● Runner online${busyRunners.length ? " · running" : " · idle"}`
+    : "● Runner offline";
+
+  const completed = state.actions.runs.filter((item) => item.run);
+  const passed = completed.filter((item) => actionStatus(item.run.status).key === "success").length;
+  const allPassed = passed === state.actions.runs.length;
+  gate.className = allPassed ? "success" : "incomplete";
+  gate.textContent = allPassed
+    ? `✓ ALL PASSED · ${passed}/${state.actions.runs.length}`
+    : `${passed}/${state.actions.runs.length} PASSED`;
+
+  target.replaceChildren();
+  for (const entry of state.actions.runs) {
+    const card = document.createElement("article");
+    card.className = `action-run-card ${entry.repository === "integration" ? "integration" : ""}`;
+    const heading = document.createElement("div");
+    heading.className = "action-run-heading";
+    const identity = document.createElement("div");
+    const kind = entry.repository === "integration" ? "INTEGRATION GATE" : "COMPONENT";
+    identity.innerHTML = "<small></small><strong></strong>";
+    identity.querySelector("small").textContent = kind;
+    identity.querySelector("strong").textContent = entry.repository;
+    heading.append(identity);
+
+    if (entry.error || !entry.run) {
+      const status = document.createElement("span");
+      status.className = "action-status unknown";
+      status.textContent = entry.error ? "? ERROR" : "○ NO RUN";
+      heading.append(status);
+      const message = document.createElement("p");
+      message.className = "action-run-empty";
+      message.textContent = entry.error || "workflowはまだ実行されていません。";
+      card.append(heading, message);
+      target.append(card);
+      continue;
+    }
+
+    const run = entry.run;
+    const status = actionStatus(run.status);
+    const badge = document.createElement("span");
+    badge.className = `action-status ${status.key}`;
+    badge.textContent = `${status.symbol} ${status.label}`;
+    heading.append(badge);
+    const details = document.createElement("dl");
+    details.className = "action-run-details";
+    const rows = [
+      ["Workflow", `${run.name || "workflow"} · run #${run.run_number ?? "—"}`],
+      ["Commit", `${run.head_branch || "—"} @ ${(run.head_sha || "").slice(0, 8) || "—"}`],
+      ["Finished", shortDate(run.updated_at) || "—"],
+    ];
+    for (const [term, value] of rows) {
+      const group = document.createElement("div");
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = term;
+      dd.textContent = value;
+      group.append(dt, dd);
+      details.append(group);
+    }
+    card.append(heading, details);
+    if (run.url) {
+      const link = document.createElement("a");
+      link.className = "action-run-link";
+      link.href = run.url;
+      link.target = "_blank";
+      link.rel = "noreferrer";
+      link.textContent = "Giteaでrunを開く ↗";
+      card.append(link);
+    }
+    target.append(card);
+  }
+}
+
+async function loadActions() {
+  const button = $("#reload-actions");
+  if (button) button.disabled = true;
+  try {
+    state.actions = await api("/api/actions");
+    renderActions();
+    if (state.data) renderTreeLanes();
+  } catch (error) {
+    $("#actions-gate").className = "incomplete";
+    $("#actions-gate").textContent = "Actions unavailable";
+    $("#actions-runner").className = "offline";
+    $("#actions-runner").textContent = "● Runner status unavailable";
+    $("#actions-runs").innerHTML = `<div class="error"></div>`;
+    $("#actions-runs .error").textContent = error.message;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 async function loadState(refresh = false) {
   const repo = $("#repository").value;
   const button = $("#refresh");
@@ -960,6 +1264,7 @@ async function loadState(refresh = false) {
   $("#status").textContent = refresh ? "Fetching all servers…" : "Loading mirrors…";
   try {
     state.data = await api(`/api/state?repo=${encodeURIComponent(repo)}&refresh=${refresh ? 1 : 0}`);
+    renderTreeLanes();
     renderPanes();
     renderMapping();
     if (state.events.length) renderScenario();
@@ -1042,10 +1347,12 @@ async function initialize() {
     state.scenarioStep = 0;
     loadState(false);
   });
-  $("#refresh").addEventListener("click", () => loadState(true));
+  $("#refresh").addEventListener("click", () => Promise.all([loadState(true), loadActions()]));
   $("#reload-events").addEventListener("click", loadEvents);
+  $("#reload-actions").addEventListener("click", loadActions);
   $("#filter").addEventListener("input", (event) => {
     state.filter = event.target.value;
+    renderTreeLanes();
     renderPanes();
     renderMapping();
   });
@@ -1053,6 +1360,8 @@ async function initialize() {
   $("#show-scenario").addEventListener("click", () => setView("scenario"));
   $("#show-handoff").addEventListener("click", () => setView("handoff"));
   $("#show-graph").addEventListener("click", () => setView("graph"));
+  $("#show-tree-lanes").addEventListener("click", () => setGraphMode("tree"));
+  $("#show-commit-details").addEventListener("click", () => setGraphMode("details"));
   $("#handoff-normal").addEventListener("click", () => { state.handoffMode = "normal"; renderHandoff(); });
   $("#handoff-partial").addEventListener("click", () => { state.handoffMode = "partial"; renderHandoff(); });
   $("#scenario-first").addEventListener("click", () => { state.scenarioStep = 0; renderScenario(); });
@@ -1079,7 +1388,7 @@ async function initialize() {
     }, 2200);
   });
   setView("scenario");
-  await Promise.all([loadState(true), loadEvents()]);
+  await Promise.all([loadState(true), loadEvents(), loadActions()]);
 }
 
 initialize().catch((error) => { $("#status").textContent = error.message; });

@@ -216,14 +216,55 @@
           <span><i style="--legend-color:#455a64"></i>基準ブランチ</span>
           <span><i style="--legend-color:#78909c"></i>その他</span>
         </div>
-        <p class="trace-hint">カードに触れると移動経路を表示</p>
+        <p class="trace-hint">Treeで全体、Detailsでcommit情報</p>
       </section>
 
-      <section id="trace-route" class="trace-route" aria-live="polite">
-        <span class="route-placeholder">カードに触れると、移動元・移動先とhashの変化をここに表示します</span>
+      <section class="graph-mode-toolbar">
+        <div>
+          <p class="eyebrow">REPOSITORY HISTORY</p>
+          <strong>各保存先を1本のGitツリーレーンとして比較</strong>
+          <span>左がroot、右が現在のbranch tipです。線の分岐はbranch、合流はmergeを表します。</span>
+        </div>
+        <div class="graph-mode-switch" role="group" aria-label="Git Graph display mode">
+          <button id="show-tree-lanes" class="active" type="button">Tree Lanes</button>
+          <button id="show-commit-details" type="button">Commit Details</button>
+        </div>
       </section>
 
-      <section id="panes" class="panes" aria-label="three server repositories"></section>
+      <section id="tree-lane-view" class="tree-lane-view" aria-label="Git repository tree lanes">
+        <div class="tree-direction">
+          <span><b>ROOT</b> 共通の起点</span>
+          <i></i>
+          <span>現在の分岐先 <b>BRANCH TIPS</b></span>
+        </div>
+        <div id="tree-lanes" class="tree-lanes"></div>
+      </section>
+
+      <div id="commit-detail-view" class="commit-detail-view" hidden>
+        <section id="trace-route" class="trace-route" aria-live="polite">
+          <span class="route-placeholder">コミットに触れると、移動元・移動先とhashの変化をここに表示します</span>
+        </section>
+
+        <section id="panes" class="panes" aria-label="three repository commit details"></section>
+      </div>
+
+      <section class="actions-results-card" aria-labelledby="actions-results-title">
+        <header class="actions-results-header">
+          <div>
+            <p class="eyebrow">GITEA ACTIONS · INT-ORG</p>
+            <h2 id="actions-results-title">Actions Results</h2>
+            <p>各製品とintegrationの最新workflowをGiteaからread-onlyで取得します。</p>
+          </div>
+          <div class="actions-overview">
+            <span id="actions-runner">Runnerを確認中…</span>
+            <strong id="actions-gate">Loading…</strong>
+            <button id="reload-actions" class="ghost" type="button">Reload</button>
+          </div>
+        </header>
+        <div id="actions-runs" class="actions-runs" aria-live="polite">
+          <div class="empty">Actions結果を読み込んでいます。</div>
+        </div>
+      </section>
 
       <section class="section-card">
         <div class="section-title">
